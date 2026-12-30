@@ -9,7 +9,7 @@
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- JSZip para leitura direta de 3357650.zip -->
+  <!-- JSZip para leitura direta de 3357650.zip ou pacotes de mapas -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
   <!-- Google Fonts: Inter & JetBrains Mono -->
@@ -123,11 +123,11 @@
 
     .map-pin-pill {
       transform: translate(-50%, -50%);
-      background: rgba(9, 12, 18, 0.84);
+      background: rgba(9, 12, 18, 0.86);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
       transition: transform 0.18s var(--ease), border-color 0.18s var(--ease), background-color 0.18s var(--ease);
     }
 
@@ -137,13 +137,18 @@
 
     .map-pin-pill.is-active {
       background: rgba(14, 24, 40, 0.96);
-      border-color: rgba(56, 189, 248, 0.85);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25), 0 6px 20px rgba(0, 0, 0, 0.65);
+      border-color: rgba(56, 189, 248, 0.9);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28), 0 6px 20px rgba(0, 0, 0, 0.65);
       z-index: 25;
     }
 
     .map-pin-pill.is-all-done {
-      border-color: rgba(16, 185, 129, 0.55);
+      border-color: rgba(16, 185, 129, 0.58);
+    }
+
+    .drop-active {
+      border-color: rgba(56, 189, 248, 0.85) !important;
+      box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.35);
     }
   </style>
 </head>
@@ -153,7 +158,8 @@
   <input id="input-import-progress" type="file" accept=".zip,.json,application/zip,application/json" class="hidden" />
   <input id="input-photos-folder" type="file" webkitdirectory directory multiple accept="image/*" class="hidden" />
   <input id="input-photos-files" type="file" multiple accept="image/*" class="hidden" />
-  <input id="input-maps-multi" type="file" multiple accept="image/*" class="hidden" />
+  <input id="input-maps-folder" type="file" webkitdirectory directory multiple accept="image/*" class="hidden" />
+  <input id="input-maps-multi" type="file" multiple accept="image/*,.zip" class="hidden" />
   <input id="input-map-single" type="file" accept="image/*" class="hidden" />
 
   <!-- ======================================================================= -->
@@ -228,9 +234,7 @@
 
       <!-- Filtros em Pílulas Horizontais Roláveis -->
       <div class="space-y-2">
-        <!-- Status -->
         <div id="status-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
-        <!-- Setor / Categoria contextual -->
         <div id="subfilter-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
       </div>
 
@@ -263,13 +267,16 @@
               <h2 id="map-title" class="text-base font-bold text-white leading-tight"></h2>
               <p id="map-subtitle" class="text-xs text-slate-400 mt-0.5"></p>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
               <button id="btn-toggle-map-labels" type="button" onclick="toggleMapLabels()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1.5">
                 <span id="dot-map-labels" class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
                 <span>Nomes no mapa</span>
               </button>
               <button id="btn-zoom-this-map" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-[11px] font-medium text-slate-200 border border-white/[0.08] transition cursor-pointer">
                 Ampliar
+              </button>
+              <button id="btn-maps-folder-tab" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-[11px] font-medium text-amber-300 border border-white/[0.08] transition cursor-pointer">
+                Pasta
               </button>
               <button id="btn-upload-this-map" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-[11px] font-medium text-sky-300 border border-white/[0.08] transition cursor-pointer">
                 Foto
@@ -278,7 +285,13 @@
           </div>
 
           <!-- Visualização do Mapa Real ou Diagrama Esquemático com Nomes Sobrepostos -->
-          <div id="map-frame" class="relative rounded-xl overflow-hidden bg-[#090C12] border border-white/[0.08] select-none"></div>
+          <div id="map-frame" class="relative rounded-xl overflow-hidden bg-[#090C12] border border-white/[0.08] select-none transition"></div>
+
+          <!-- Indicação do arquivo detectado pelo nome -->
+          <div id="map-file-status" class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#090C12] border border-white/[0.06] text-[11px]">
+            <span id="map-file-label" class="font-mono text-slate-400 truncate"></span>
+            <span id="map-file-badge" class="shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-full"></span>
+          </div>
 
           <!-- Filtro ativo de ponto do mapa -->
           <div id="map-pin-banner" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-400/10 border border-sky-400/25 text-xs">
@@ -326,7 +339,6 @@
           <p class="text-xs text-slate-400 mt-0.5">Substitua o arquivo no caminho abaixo com o Hydra fechado:</p>
         </div>
 
-        <!-- Caminho pronto para copiar -->
         <div class="flex items-center justify-between gap-2 rounded-xl bg-[#090C12] border border-white/[0.08] px-3 py-2.5">
           <code class="font-mono text-[11px] text-slate-300 truncate">%APPDATA%\GSE Saves\3357650\achievements.json</code>
           <button id="btn-copy-path" type="button" class="shrink-0 text-xs font-semibold text-sky-400 hover:text-sky-300 cursor-pointer">Copiar</button>
@@ -341,7 +353,6 @@
           </button>
         </div>
 
-        <!-- Preview colapsável -->
         <details class="group pt-1">
           <summary class="text-xs font-medium text-slate-400 hover:text-slate-200 cursor-pointer select-none list-none flex items-center justify-between py-1">
             <span>Ver prévia do achievements.json</span>
@@ -351,12 +362,12 @@
         </details>
       </div>
 
-      <!-- Card 3: Fotos & Mapas Locais (IndexedDB) -->
-      <div class="surface-card rounded-2xl p-4 space-y-3">
+      <!-- Card 3: Carregamento de Mapas pelos Nomes & Fotos -->
+      <div class="surface-card rounded-2xl p-4 space-y-3.5">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold text-white">Fotos &amp; Mapas Locais</h2>
-            <p class="text-xs text-slate-400 mt-0.5">Salvos offline no navegador (IndexedDB).</p>
+            <h2 class="text-sm font-bold text-white">Mapas pelos Nomes &amp; Fotos</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Reconhecimento automático pelo nome do arquivo.</p>
           </div>
           <div class="text-right font-mono text-[11px] text-slate-400">
             <div id="sync-photos-count">Fotos: 0/35</div>
@@ -364,16 +375,42 @@
           </div>
         </div>
 
+        <!-- Pasta opcional para busca automática por nome -->
+        <div class="flex items-center gap-2">
+          <input
+            id="input-map-basepath"
+            type="text"
+            placeholder="Pasta dos mapas (ex: mapas/ ou deixe vazio)"
+            class="flex-1 h-10 px-3 rounded-xl bg-[#090C12] border border-white/[0.08] focus:border-sky-400/60 focus:outline-none text-xs font-mono text-slate-200 placeholder-slate-500"
+          />
+          <button id="btn-rescan-maps" type="button" class="shrink-0 h-10 px-3.5 rounded-xl bg-sky-400/15 hover:bg-sky-400/20 text-sky-300 border border-sky-400/30 text-xs font-semibold transition cursor-pointer">
+            Buscar nomes
+          </button>
+        </div>
+
+        <!-- Ações rápidas de pasta / arquivos -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btn-upload-maps-folder" type="button" class="h-10 rounded-xl bg-sky-400/15 hover:bg-sky-400/20 text-sky-300 border border-sky-400/30 text-xs font-semibold transition cursor-pointer">
+            Carregar pasta de Mapas
+          </button>
+          <button id="btn-upload-all-maps" type="button" class="h-10 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-sky-300 border border-white/[0.08] text-xs font-semibold transition cursor-pointer">
+            Selecionar mapas / .zip
+          </button>
           <button id="btn-load-photos-folder" type="button" class="h-10 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-slate-200 border border-white/[0.08] text-xs font-semibold transition cursor-pointer">
             Carregar pasta images/ (1–35)
           </button>
           <button id="btn-load-photos-files" type="button" class="h-10 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-slate-200 border border-white/[0.08] text-xs font-semibold transition cursor-pointer">
             Selecionar fotos avulsas
           </button>
-          <button id="btn-upload-all-maps" type="button" class="sm:col-span-2 h-10 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-sky-300 border border-white/[0.08] text-xs font-semibold transition cursor-pointer">
-            Carregar imagens dos Mapas dos Setores (.jpg / .png)
-          </button>
+        </div>
+
+        <!-- Tabela de nomes exatos esperados para os mapas -->
+        <div class="rounded-xl bg-[#090C12] border border-white/[0.08] p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-slate-300">Nomes buscados automaticamente</span>
+            <span class="text-[10px] font-mono text-slate-500">mesma pasta / mapas/</span>
+          </div>
+          <div id="sync-map-names-list" class="space-y-1.5"></div>
         </div>
 
         <div class="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
@@ -457,7 +494,7 @@
 
   <script>
     // =========================================================================
-    // 1. DADOS DOS SETORES & SALAS REAIS
+    // 1. DADOS DOS SETORES, NOMES DE ARQUIVOS & PINOS DAS SALAS REAIS
     // =========================================================================
     const MAP_SECTOR_IDS = ["shelter", "sector1", "sector2", "sector3", "sector4", "sector5", "sector6", "special"];
 
@@ -467,10 +504,13 @@
         name: "The Shelter",
         full: "The Shelter (O Abrigo)",
         subtitle: "Hub central seguro — Diana, Cabin, Simulador e Impressora",
+        defaultFile: "The Shelter.png",
+        fileAliases: ["The Shelter", "Shelter", "O Abrigo", "Abrigo"],
+        exts: ["png", "jpg", "jpeg", "webp"],
         pins: [
-          { id: "sh-diana", label: "Área da Diana", x: 50, y: 26, achs: ["1", "12", "13", "14", "15", "16"] },
-          { id: "sh-cabin", label: "Mesa do Cabin", x: 26, y: 55, achs: ["17"] },
-          { id: "sh-sim", label: "Simulador de Treino", x: 74, y: 55, achs: ["18", "19", "30", "34", "35"] },
+          { id: "sh-diana", label: "Área da Diana", x: 50, y: 24, achs: ["1", "12", "13", "14", "15", "16"] },
+          { id: "sh-cabin", label: "Mesa do Cabin", x: 26, y: 54, achs: ["17"] },
+          { id: "sh-sim", label: "Simulador de Treino", x: 74, y: 54, achs: ["18", "19", "30", "34", "35"] },
           { id: "sh-printer", label: "Impressora 3D", x: 50, y: 82, achs: ["25", "26"] }
         ]
       },
@@ -479,10 +519,13 @@
         name: "Setor 1",
         full: "Setor 1: Solar Powerplant",
         subtitle: "Usina Solar — Chefe Guarda Setorial",
+        defaultFile: "Setor 1 Solar Powerplant.jpg",
+        fileAliases: ["Setor 1 Solar Powerplant", "Setor 1 - Solar Powerplant", "Sector 1 Solar Powerplant", "Setor 1", "Solar Powerplant"],
+        exts: ["jpg", "png", "jpeg", "webp"],
         pins: [
           { id: "s1-concurso", label: "O Concurso", x: 38, y: 24, achs: ["2", "22", "23"] },
-          { id: "s1-entrada", label: "Entrada do Gerador", x: 25, y: 74, achs: ["24", "27"] },
-          { id: "s1-dist", label: "Centro de Distribuição", x: 72, y: 72, achs: ["24", "27"] }
+          { id: "s1-entrada", label: "Entrada do Gerador", x: 25, y: 76, achs: ["24", "27"] },
+          { id: "s1-dist", label: "Centro de Distribuição", x: 72, y: 74, achs: ["24", "27"] }
         ]
       },
       sector2: {
@@ -490,11 +533,14 @@
         name: "Setor 2",
         full: "Setor 2: Mass Production Array",
         subtitle: "Fábrica em Massa — Chefe Bot Gigante",
+        defaultFile: "Setor 2 Mass Production Array.jpg",
+        fileAliases: ["Setor 2 Mass Production Array", "Setor 2 - Mass Production Array", "Sector 2 Mass Production Array", "Setor 2", "Mass Production Array"],
+        exts: ["jpg", "png", "jpeg", "webp"],
         pins: [
-          { id: "s2-beco", label: "Beco Lateral", x: 64, y: 18, achs: ["21"] },
+          { id: "s2-distrito", label: "Distrito Comercial", x: 28, y: 24, achs: ["20", "21"] },
+          { id: "s2-beco", label: "Beco Lateral", x: 68, y: 18, achs: ["21"] },
           { id: "s2-praca", label: "Praça da Torre de Com.", x: 78, y: 48, achs: ["3"] },
-          { id: "s2-lim", label: "Inst. Reciclagem Lim", x: 36, y: 66, achs: ["30"] },
-          { id: "s2-distrito", label: "Distrito Comercial", x: 28, y: 26, achs: ["20", "21"] }
+          { id: "s2-lim", label: "Inst. Reciclagem Lim", x: 36, y: 70, achs: ["30"] }
         ]
       },
       sector3: {
@@ -502,10 +548,14 @@
         name: "Setor 3",
         full: "Setor 3: Terra Dome",
         subtitle: "Domo Terra — Encontro com a Oito e Chefe Jardineiro",
+        defaultFile: "Setor 3 Terra Dome.jpg",
+        fileAliases: ["Setor 3 Terra Dome", "Setor 3 - Terra Dome", "Sector 3 Terra Dome", "Setor 3", "Terra Dome"],
+        exts: ["jpg", "png", "jpeg", "webp"],
         pins: [
-          { id: "s3-elevador", label: "Acesso ao Elevador", x: 40, y: 24, achs: ["4"] },
+          { id: "s3-elevador", label: "Entrada do Domo Terra", x: 40, y: 22, achs: ["4"] },
+          { id: "s3-solo", label: "Pesquisa do Solo", x: 28, y: 52, achs: ["24", "27"] },
           { id: "s3-eco", label: "Lab. Modelagem Ecológica", x: 72, y: 54, achs: ["20", "24", "27"] },
-          { id: "s3-terrario", label: "Arena do Jardineiro", x: 26, y: 78, achs: ["5"] }
+          { id: "s3-terrario", label: "Terrário (Jardineiro)", x: 24, y: 80, achs: ["5"] }
         ]
       },
       sector4: {
@@ -513,11 +563,14 @@
         name: "Setor 4",
         full: "Setor 4: Lunum Mines",
         subtitle: "Minas de Lunum — Escavador e Torre Nexus",
+        defaultFile: "Setor 4 Lunum Mines.jpg",
+        fileAliases: ["Setor 4 Lunum Mines", "Setor 4 - Lunum Mines", "Sector 4 Lunum Mines", "Setor 4", "Lunum Mines"],
+        exts: ["jpg", "png", "jpeg", "webp"],
         pins: [
-          { id: "s4-armazem", label: "Entrada do Armazém", x: 28, y: 30, achs: ["20", "21"] },
-          { id: "s4-escav", label: "Local Princ. Escavação", x: 60, y: 24, achs: ["31", "32"] },
-          { id: "s4-plat", label: "Plataforma da Mina", x: 24, y: 64, achs: ["31"] },
-          { id: "s4-nexus", label: "Torre Nexus", x: 78, y: 78, achs: ["6"] }
+          { id: "s4-armazem", label: "Entrada do Armazém", x: 26, y: 30, achs: ["20", "21"] },
+          { id: "s4-escav", label: "Local Princ. Escavação", x: 60, y: 22, achs: ["31", "32"] },
+          { id: "s4-plat", label: "Plataforma da Mina", x: 22, y: 60, achs: ["31"] },
+          { id: "s4-nexus", label: "Torre Nexus", x: 80, y: 74, achs: ["6"] }
         ]
       },
       sector5: {
@@ -525,6 +578,9 @@
         name: "Setor 5",
         full: "Setor 5: Experimental Pragmatics",
         subtitle: "Setor de história — Reparo da Diana e Purificar",
+        defaultFile: "Setor 5 Experimental Pragmatics.jpg",
+        fileAliases: ["Setor 5 Experimental Pragmatics", "Setor 5 - Experimental Pragmatics", "Sector 5 Experimental Pragmatics", "Setor 5", "Experimental Pragmatics"],
+        exts: ["jpg", "png", "jpeg", "webp"],
         pins: [
           { id: "s5-lab", label: "Laboratório Experimental", x: 50, y: 50, achs: ["7"] }
         ]
@@ -534,10 +590,14 @@
         name: "Setor 6",
         full: "Setor 6: Central Port",
         subtitle: "Porto Central — Sentinela e Final da Campanha",
+        defaultFile: "Setor 6 Central Port.jpg",
+        fileAliases: ["Setor 6 Central Port", "Setor 6 - Central Port", "Sector 6 Central Port", "Setor 6", "Central Port"],
+        exts: ["jpg", "png", "jpeg", "webp"],
         pins: [
-          { id: "s6-pesquisa", label: "Setor de Pesquisa", x: 40, y: 60, achs: ["20", "33"] },
-          { id: "s6-escotilha", label: "Escotilhas de Fuga", x: 26, y: 84, achs: ["28"] },
-          { id: "s6-orbital", label: "Elevador Orbital", x: 76, y: 52, achs: ["8", "9"] }
+          { id: "s6-luna", label: "Lab. Lunafilament", x: 46, y: 20, achs: ["20", "24"] },
+          { id: "s6-pesquisa", label: "Setor de Pesquisa", x: 42, y: 60, achs: ["20", "33"] },
+          { id: "s6-porto", label: "Entrada do Porto", x: 25, y: 84, achs: ["28"] },
+          { id: "s6-orbital", label: "Elevador Orbital", x: 78, y: 54, achs: ["8", "9"] }
         ]
       },
       special: {
@@ -545,540 +605,948 @@
         name: "Setor Especial",
         full: "Setor Especial: Sinal Desconhecido",
         subtitle: "Pós-jogo — 10 Câmaras de Teste e Oito MK2",
+        defaultFile: "Setor Especial.jpg",
+        fileAliases: ["Setor Especial", "Setor Especial Sinal Desconhecido", "Sinal Desconhecido", "Special Sector", "Unknown Signal"],
+        exts: ["jpg", "png", "jpeg", "webp"],
         pins: [
-          { id: "sp-camaras", label: "Câmaras de Teste 1–10", x: 32, y: 34, achs: ["29"] },
-          { id: "sp-oito", label: "Oito MK2 (Final Secreto)", x: 68, y: 54, achs: ["10"] },
+          { id: "sp-camaras", label: "Câmaras de Teste 1–10", x: 32, y: 32, achs: ["29"] },
+          { id: "sp-oito", label: "Oito MK2 (Final Secreto)", x: 68, y: 52, achs: ["10"] },
           { id: "sp-lunatic", label: "Campanha Lunática", x: 50, y: 82, achs: ["11"] }
         ]
       },
       multi: {
         id: "multi",
         name: "Vários Setores",
-        full: "Vários Setores",
-        subtitle: "Conquistas globais distribuídas pelos mapas",
-        pins: []
+        full: "Vários Setores (1, 2, 3, 4 e 6)",
+        subtitle: "Conquistas de exploração global e colecionáveis"
       }
     };
 
-    const CATEGORIES = ["História", "Abrigo & Diana", "Exploração", "Combate", "Pós-Jogo"];
+    const CATEGORIES = {
+      story: { id: "story", name: "História" },
+      shelter: { id: "shelter", name: "Diana & Abrigo" },
+      simulator: { id: "simulator", name: "Simulador" },
+      combat: { id: "combat", name: "Combate" },
+      explore: { id: "explore", name: "Exploração" },
+      collect: { id: "collect", name: "Colecionáveis" },
+      gear: { id: "gear", name: "Equipamento" },
+      postgame: { id: "postgame", name: "Pós-jogo" }
+    };
 
     // =========================================================================
-    // 2. TODAS AS 35 CONQUISTAS (DADOS EXATOS)
+    // 2. TODAS AS 35 CONQUISTAS OFICIAIS (GUIA STEAM PT-BR + CATÁLOGO 3357650)
     // =========================================================================
     const ACHIEVEMENTS = [
       {
-        id: "1", pt: "Encontro", en: "Rendezvous", cat: "História", sector: "shelter",
-        local: "The Shelter (Chegada após o Prólogo)",
+        id: "1",
+        pt: "Encontro",
+        en: "Rendezvous",
+        summary: "Chegue ao Abrigo pela primeira vez ao terminar o prólogo.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-diana",
+        room: "The Shelter — Chegada",
+        category: "story",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/12609781087915530128/26F669A03A75FF1C854693B686C0D0B52BA70BDA/",
-        summary: "Chegue ao Abrigo pela primeira vez.",
-        steps: [
-          "Conclua o prólogo inicial do jogo com Hugh e Diana.",
-          "Entre em The Shelter pela primeira vez — desbloqueio automático de história."
+        manual: [
+          "Avance naturalmente pelo prólogo inicial acompanhando a Diana.",
+          "Ao concluir a sequência de fuga e entrar em The Shelter pela primeira vez, a conquista desbloqueia automaticamente."
         ]
       },
       {
-        id: "2", pt: "Pane Elétrica", en: "Power Trip", cat: "História", sector: "sector1",
-        local: "O Concurso (via Entrada do Gerador e Centro de Distribuição de Energia)",
+        id: "2",
+        pt: "Pane Elétrica",
+        en: "Power Trip",
+        summary: "Restaure a energia da Usina Solar derrotando o chefe Guarda Setorial.",
+        sector: "sector1",
+        mapSector: "sector1",
+        pinId: "s1-concurso",
+        room: "Setor 1 — O Concurso",
+        category: "story",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/18111977930638716236/F6565E69BF8E14BC786903F043084946901FFE4E/",
         refImg: "https://images.steamusercontent.com/ugc/13956635014447267622/21A7939713CD9CE90B1CEAC49D108EA435918A66/",
-        refLabel: "Chefe: Guarda Setorial",
-        summary: "Restaure a energia e derrote o chefe Guarda Setorial.",
-        steps: [
-          "Avance pela Entrada do Gerador e pelo Centro de Distribuição de Energia no Setor 1.",
-          "Chegue até O Concurso, restaure a energia e derrote o chefe Guarda Setorial."
+        refCaption: "Chefe do Setor 1: Guarda Setorial",
+        manual: [
+          "Atravesse a Entrada do Gerador e o Centro de Distribuição de Energia no Setor 1.",
+          "Em O Concurso, enfrente e derrote o chefe Guarda Setorial para restabelecer a energia.",
+          "Desbloqueio automático de história após a luta."
         ]
       },
       {
-        id: "3", pt: "O Miaulhor Guia da Lua", en: "The Purr-fect Guide", cat: "História", sector: "sector2",
-        local: "Praça da Torre de Comunicações",
+        id: "3",
+        pt: "O Miaulhor Guia da Lua",
+        en: "The Purr-fect Guide",
+        summary: "Alcance a Torre de Comunicações derrotando o chefe Bot Gigante.",
+        sector: "sector2",
+        mapSector: "sector2",
+        pinId: "s2-praca",
+        room: "Setor 2 — Praça da Torre de Comunicações",
+        category: "story",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/16522162028228067083/E7D302FAFD23261AA1E0F942F74D722A942E778F/",
         refImg: "https://images.steamusercontent.com/ugc/12191245851635434708/856C10372A97D478A291AC1355821F7C0AFE0D48/",
-        refLabel: "Chefe: Bot Gigante",
-        summary: "Chegue à Torre de Comunicações derrotando o Bot Gigante.",
-        steps: [
-          "Progrida pelo Setor 2 (Mass Production Array) até a Praça da Torre de Comunicações.",
-          "Derrote o chefe do segundo setor: Bot Gigante."
+        refCaption: "Chefe do Setor 2: Bot Gigante",
+        manual: [
+          "Progrida pelo Setor 2 (Mass Production Array) até chegar à Praça da Torre de Comunicações.",
+          "Derrote o chefe Bot Gigante no confronto principal do setor.",
+          "A conquista é liberada automaticamente logo após a vitória."
         ]
       },
       {
-        id: "4", pt: "Outro Pragmata", en: "Another Pragmata", cat: "História", sector: "sector3",
-        local: "Elevador do Setor 3 (Terra Dome)",
-        icon: "https://images.steamusercontent.com/ugc/16211069121686465970/30C63D0B0BF5F11CF503642E3D5CA240277E4E70/",
+        id: "4",
+        pt: "Outro Pragmata",
+        en: "Another Pragmata",
         summary: "Encontre a Oito pela primeira vez no Setor 3.",
-        steps: [
-          "Avance na campanha dentro do Terra Dome (Setor 3).",
-          "Libere o acesso ao elevador principal para encontrar a garota presa (Oito)."
+        sector: "sector3",
+        mapSector: "sector3",
+        pinId: "s3-elevador",
+        room: "Setor 3 — Entrada do Domo Terra (Acesso ao Elevador)",
+        category: "story",
+        missable: false,
+        icon: "https://images.steamusercontent.com/ugc/16211069121686465970/30C63D0B0BF5F11CF503642E3D5CA240277E4E70/",
+        manual: [
+          "Avance pelo Setor 3 (Terra Dome) seguindo o objetivo principal.",
+          "Após liberar o acesso ao elevador, você encontrará a garota presa (Oito) e a conquista será desbloqueada."
         ]
       },
       {
-        id: "5", pt: "Memória Confiada", en: "Entrusted Memory", cat: "História", sector: "sector3",
-        local: "Arena do Chefe Jardineiro (Setor 3)",
+        id: "5",
+        pt: "Memória Confiada",
+        en: "Entrusted Memory",
+        summary: "Obtenha o código de parada após derrotar o chefe Jardineiro.",
+        sector: "sector3",
+        mapSector: "sector3",
+        pinId: "s3-terrario",
+        room: "Setor 3 — Terrário (Arena do Jardineiro)",
+        category: "story",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/16556774495590094441/DA295736548151FEDD41438B4F70A005EE22BE14/",
         refImg: "https://images.steamusercontent.com/ugc/17499056924146062072/5F8C4E9567D583A4F07C405120F7C648DAAE4E10/",
-        refLabel: "Chefe: Jardineiro",
-        summary: "Obtenha o código de parada após derrotar o chefe Jardineiro.",
-        steps: [
-          "Vença a batalha contra o chefe do terceiro setor: Jardineiro.",
-          "Prossiga na cena seguinte para receber o código de parada e desbloquear a conquista."
+        refCaption: "Chefe do Setor 3: Jardineiro",
+        manual: [
+          "Siga até o Terrário no Setor 3 para enfrentar o chefe Jardineiro.",
+          "Vença a batalha e avance na cena seguinte para receber o código de parada (stop code).",
+          "Conquista automática da história principal."
         ]
       },
       {
-        id: "6", pt: "Dever Revelado", en: "Mission Unveiled", cat: "História", sector: "sector4",
-        local: "Torre Nexus (canto inferior direito das Minas de Lunum)",
+        id: "6",
+        pt: "Dever Revelado",
+        en: "Mission Unveiled",
+        summary: "Chegue à Torre Nexus após derrotar o chefe Escavador no Setor 4.",
+        sector: "sector4",
+        mapSector: "sector4",
+        pinId: "s4-nexus",
+        room: "Setor 4 — Torre Nexus",
+        category: "story",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/9309244066204165337/95952C18A2CD30766BB339469903A4173FCD77E5/",
         refImg: "https://images.steamusercontent.com/ugc/15654216499199783933/4CE6B315BAB82411834C86FE041B7E5D30BEA42E/",
-        refLabel: "Chefe: Escavador",
-        summary: "Conclua o Setor 4 derrotando o Escavador e chegue à Torre Nexus.",
-        steps: [
-          "Avance pelas Minas de Lunum (Setor 4) e derrote o chefe Escavador.",
-          "Alcance a Torre Nexus localizada no canto inferior direito do mapa do Setor 4."
+        refCaption: "Chefe do Setor 4: Escavador (LunaDigger)",
+        manual: [
+          "Atravesse as Minas de Lunum até o confronto final contra o chefe Escavador.",
+          "Após vencer o chefe e avançar até a Torre Nexus (canto inferior direito do mapa do Setor 4), a conquista desbloqueia."
         ]
       },
       {
-        id: "7", pt: "Despertar", en: "Awakening", cat: "História", sector: "sector5",
-        local: "Setor 5 — Experimental Pragmatics",
-        icon: "https://images.steamusercontent.com/ugc/10649589369761147424/1B1178BD4B3E5C81A2AC2CCAEF68B31C13955E34/",
+        id: "7",
+        pt: "Despertar",
+        en: "Awakening",
         summary: "Conserte a Diana durante os eventos do Setor 5.",
-        steps: [
-          "Avance pela história principal dentro do Setor 5 (Experimental Pragmatics).",
-          "Conclua a sequência de reparo da Diana."
+        sector: "sector5",
+        mapSector: "sector5",
+        pinId: "s5-lab",
+        room: "Setor 5 — Experimental Pragmatics",
+        category: "story",
+        missable: false,
+        icon: "https://images.steamusercontent.com/ugc/10649589369761147424/1B1178BD4B3E5C81A2AC2CCAEF68B31C13955E34/",
+        manual: [
+          "Avance pela sequência de história no Setor 5 (Experimental Pragmatics).",
+          "Conclua o reparo da Diana próximo ao encerramento do setor (desbloqueio automático)."
         ]
       },
       {
-        id: "8", pt: "Invasão Sentinela", en: "Sentinel Breach", cat: "História", sector: "sector6",
-        local: "Elevador Orbital / Arena do Sentinela (Setor 6)",
+        id: "8",
+        pt: "Invasão Sentinela",
+        en: "Sentinel Breach",
+        summary: "Derrote o chefe Sentinela no Setor 6 (Central Port).",
+        sector: "sector6",
+        mapSector: "sector6",
+        pinId: "s6-orbital",
+        room: "Setor 6 — Elevador Orbital",
+        category: "story",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/9648517621306916668/A231652B23E36CAA42CE81FFC8CB60FA6406BEA1/",
         refImg: "https://images.steamusercontent.com/ugc/12546149226725150781/57527F2915D7203F02F8A6F9E8EBD8A222A5307B/",
-        refLabel: "Chefe: Sentinela",
-        summary: "Derrote o chefe Sentinela no Setor 6.",
-        steps: [
-          "Progrida até o confronto final no Elevador Orbital do Setor 6 (Central Port).",
-          "Derrote o boss Sentinela."
+        refCaption: "Chefe do Setor 6: Sentinela",
+        manual: [
+          "Chegue à região final do Setor 6 (Elevador Orbital).",
+          "Enfrente e derrote o chefe Sentinela usando combinações de hack da Diana e armas de alto impacto."
         ]
       },
       {
-        id: "9", pt: "Nossa Promessa", en: "Our Promise", cat: "História", sector: "sector6",
-        local: "Final da Campanha (Setor 6)",
+        id: "9",
+        pt: "Nossa Promessa",
+        en: "Our Promise",
+        summary: "Termine a campanha principal em qualquer dificuldade.",
+        sector: "sector6",
+        mapSector: "sector6",
+        pinId: "s6-orbital",
+        room: "Setor 6 — Final da Campanha",
+        category: "story",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/16430090931122701174/3794A883DC0D7C956BBEDBA31DA554418227B81A/",
         refImg: "https://images.steamusercontent.com/ugc/16110802389248013211/E2C1219F4B6CE1FD88490B4661D69F28E02846C7/",
-        refLabel: "Desfecho da Campanha",
-        summary: "Termine o jogo em qualquer dificuldade.",
-        steps: [
-          "Conclua a campanha principal de PRAGMATA em qualquer nível de dificuldade.",
-          "Assista ao desfecho da história para liberar também o pós-jogo Sinal Desconhecido e a dificuldade Lunática."
+        refCaption: "Encerramento de PRAGMATA",
+        manual: [
+          "Complete a batalha final após o Elevador Orbital e assista à conclusão da história.",
+          "Válido em qualquer dificuldade (evite opções do Assist Mode que desativem conquistas)."
         ]
       },
       {
-        id: "10", pt: "O Cara Certo para o Trabalho Errado", en: "The Right Man for the Job", cat: "Pós-Jogo", sector: "special",
-        local: "Setor Especial — 10 Câmaras + Oito MK2",
+        id: "10",
+        pt: "O Cara Certo para o Trabalho Errado",
+        en: "The Right Man for the Job",
+        summary: "Conclua o modo Sinal Desconhecido, vença a Oito MK2 e faça o final secreto.",
+        sector: "special",
+        mapSector: "special",
+        pinId: "sp-oito",
+        room: "Setor Especial — Oito MK2 (Final Secreto)",
+        category: "postgame",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/10122285085999488900/71E3733234E0BDC081EB199B6846809091136285/",
-        summary: "Conclua o modo pós-jogo Sinal Desconhecido e o final secreto.",
-        steps: [
-          "Zere o jogo uma vez para liberar o modo Sinal Desconhecido.",
-          "Revisite os Setores 1 a 4 para derrotar as versões turbinadas dos 4 chefes e liberar todas as câmaras.",
-          "Complete as 10 câmaras de teste no Setor Especial.",
-          "Enfrente e derrote a Oito MK2 e finalize o jogo para o final secreto."
+        manual: [
+          "Após zerar a campanha uma vez, abra o modo pós-jogo Sinal Desconhecido.",
+          "Revisite os setores 1 a 4 para derrotar as versões fortalecidas dos 4 chefes e liberar todas as câmaras.",
+          "Conclua os 10 testes no Setor Especial, derrote a Oito MK2 para liberar o final secreto e finalize o jogo novamente."
         ]
       },
       {
-        id: "11", pt: "Supremacia Lunar", en: "Lunar Supremacy", cat: "Pós-Jogo", sector: "multi",
-        local: "Campanha Completa (Setores 1 a 6)",
+        id: "11",
+        pt: "Supremacia Lunar",
+        en: "Lunar Supremacy",
+        summary: "Finalize o jogo inteiro na dificuldade Lunática.",
+        sector: "special",
+        mapSector: "special",
+        pinId: "sp-lunatic",
+        room: "Campanha Completa — Dificuldade Lunática",
+        category: "postgame",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/12444079853729308535/E5116E30AC41134F0A4FE04D1B6BF7F763294148/",
         video: "https://youtu.be/EZKTp12mhSY?si=PACeZtA95DdEFRxl",
-        summary: "Finalize a campanha na dificuldade Lunática.",
-        steps: [
-          "Após zerar uma vez, inicie um Novo Jogo (não vale NG+) na dificuldade Lunática.",
-          "Morrer faz voltar do Abrigo: avance com cautela, priorize upgrades de sobrevivência e gerencie recursos."
+        manual: [
+          "A dificuldade Lunática é liberada após zerar a história pela primeira vez.",
+          "Inicie um Novo Jogo (não vale em New Game+): um vacilo pode matar e devolver você ao Abrigo.",
+          "Aproveite as armas extras liberadas cedo no Abrigo e priorize hacks defensivos/controle de grupo."
         ]
       },
       {
-        id: "12", pt: "Conversa Fiada", en: "Small Talk", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Área da Diana",
+        id: "12",
+        pt: "Conversa Fiada",
+        en: "Small Talk",
+        summary: "Interaja com a Diana no Abrigo e selecione a opção Conversar.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-diana",
+        room: "The Shelter — Área da Diana",
+        category: "shelter",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/14040015519967979714/801548A78F7239F7BAE3701ADB3A89E5F507869C/",
-        summary: "Converse com a Diana no Abrigo.",
-        steps: [
-          "No Abrigo (The Shelter), aproxime-se da Diana.",
-          "Interaja com ela e selecione a opção \"Conversar\"."
+        manual: [
+          "Sempre que retornar a The Shelter após uma missão, aproxime-se da Diana.",
+          "Interaja com ela e escolha a opção 'Conversar'. A conquista libera logo na primeira conversa."
         ]
       },
       {
-        id: "13", pt: "Obrigada por Tudo!", en: "Thanks for Everything!", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Área da Diana",
+        id: "13",
+        pt: "Obrigada por Tudo!",
+        en: "Thanks for Everything!",
+        summary: "Receba um desenho de presente da Diana no Abrigo.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-diana",
+        room: "The Shelter — Área da Diana",
+        category: "shelter",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/9386766759365426807/F9C712EC70D756C0D68DD6EAC8FF0BEC685EA7EF/",
-        summary: "Receba um desenho de presente da Diana.",
-        steps: [
-          "Interaja regularmente com a Diana no Abrigo e entregue LMTs (Leituras de Memória Terrestre).",
-          "Ao aumentar a afinidade, ela lhe dará um desenho de presente, liberando a conquista."
+        manual: [
+          "Converse frequentemente com a Diana e entregue LMTs (Leituras de Memória Terrestre) para ela.",
+          "Ao aumentar o vínculo, ela entregará um desenho de presente em The Shelter, desbloqueando a conquista."
         ]
       },
       {
-        id: "14", pt: "Achou!", en: "Peekaboo", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Esconderijos do Abrigo",
+        id: "14",
+        pt: "Achou!",
+        en: "Peekaboo",
+        summary: "Vença a brincadeira de Esconde-Esconde com a Diana no Abrigo.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-diana",
+        room: "The Shelter — Área da Diana",
+        category: "shelter",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/17914193171660243876/C2F8ED5280F3CDFEBF212F7DBC78AB8F679516AE/",
         refImg: "https://images.steamusercontent.com/ugc/16704272879808147551/97E143EF1DC0F4CB1EBEDD4D1DF15F909B97D73A/",
-        refLabel: "Diana se escondendo no Abrigo",
-        summary: "Vença o minigame de Esconde-Esconde com a Diana.",
-        steps: [
-          "Continue conversando com a Diana no Abrigo ao longo da campanha até ela aprender sobre Esconde-Esconde.",
-          "Aceite a brincadeira, procure-a pelo Abrigo e encontre-a uma vez."
+        refCaption: "Diana brincando de Esconde-Esconde no Abrigo",
+        manual: [
+          "Continue conversando com a Diana e entregando LMTs ao longo da história.",
+          "Ela eventualmente aprenderá o conceito de Esconde-Esconde e chamará você para brincar em The Shelter.",
+          "Olhe nos cantos e atrás das estruturas do Abrigo para encontrá-la e vencer."
         ]
       },
       {
-        id: "15", pt: "É Pra Mim?", en: "For Me?", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Área da Diana",
+        id: "15",
+        pt: "É pra Mim?",
+        en: "For Me?",
+        summary: "Entregue uma LMT (REM) de presente para a Diana.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-diana",
+        room: "The Shelter — Área da Diana",
+        category: "shelter",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/16454636858584276275/F70F39798CF4A2ECA6AC3AD5A137A6C68C0720DB/",
-        summary: "Entregue uma LMT de presente para a Diana.",
-        steps: [
-          "Encontre qualquer LMT (Leitura de Memória Terrestre / REM) nos setores (o primeiro fica em O Concurso no Setor 1).",
-          "Volte ao Abrigo e entregue o item de presente para a Diana."
+        manual: [
+          "Colete qualquer LMT (Leitura de Memória Terrestre / REM) nos setores — a primeira é obtida naturalmente no Setor 1.",
+          "Volte para The Shelter, fale com a Diana e entregue o item de presente."
         ]
       },
       {
-        id: "16", pt: "Replicação Extraordinária", en: "Replicating Extraordinaire!", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Coleção de LMTs da Diana",
+        id: "16",
+        pt: "Replicação Extraordinária",
+        en: "Replicating Extraordinaire!",
+        summary: "Complete uma série inteira de LMTs (REMs) com a Diana.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-diana",
+        room: "The Shelter — Área da Diana",
+        category: "shelter",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/16583361534538154511/FB13B9284AD824EA84EE96DF3C4BBE3D446952F3/",
-        summary: "Conclua uma série inteira de LMTs.",
-        steps: [
-          "Colete todas as LMTs pertencentes a uma mesma série temática (há 23 LMTs espalhadas pelos 5 setores principais).",
-          "Entregue todas elas à Diana no Abrigo."
+        manual: [
+          "Explore os 5 setores principais para coletar as 23 LMTs espalhadas pelos mapas.",
+          "Entregue todas as LMTs pertencentes a uma mesma coleção temática para a Diana em The Shelter."
         ]
       },
       {
-        id: "17", pt: "Bingo dos Bingos", en: "Blackout!", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Terminal do Cabin",
-        icon: "https://images.steamusercontent.com/ugc/15306305335773572731/5C3E79641E2C20DF5EB00A7FEAB06CD3AAE5C129/",
+        id: "17",
+        pt: "Bingo dos Bingos",
+        en: "Blackout!",
         summary: "Complete uma cartela inteira de selos do Cabin.",
-        steps: [
-          "Após restaurar a energia no Setor 1, o robô Cabin libera as cartelas de bingo no Abrigo.",
-          "Use Cabin Coins (obtidas em cofres, LMTs e simulações) para preencher todos os espaços de 1 cartela (a 1ª exige apenas 9 moedas)."
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-cabin",
+        room: "The Shelter — Mesa do Cabin",
+        category: "shelter",
+        missable: true,
+        icon: "https://images.steamusercontent.com/ugc/15306305335773572731/5C3E79641E2C20DF5EB00A7FEAB06CD3AAE5C129/",
+        manual: [
+          "Após restaurar a energia no Setor 1, o robô Cabin libera o quadro de selos em The Shelter.",
+          "Junte Moedas do Cabin (em cofres, presentes de LMT e Simulações de Treino).",
+          "A primeira cartela precisa de apenas 9 moedas para fechar por completo e liberar a conquista."
         ]
       },
       {
-        id: "18", pt: "Noob da Simulação", en: "Mister Simulator", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Simulador de Treino",
-        icon: "https://images.steamusercontent.com/ugc/14831355046295688481/52712B0288EE8D6FD48ACAD3243FBABB84A089DF/",
+        id: "18",
+        pt: "Noob da Simulação",
+        en: "Mister Simulator",
         summary: "Conclua o objetivo principal de qualquer Simulação de Treino.",
-        steps: [
-          "Interaja com o Simulador de Treino no Abrigo (liberado no Nível 2 do Abrigo).",
-          "Escolha qualquer missão e conclua apenas o objetivo principal (os secundários são opcionais)."
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-sim",
+        room: "The Shelter — Simulador de Treino",
+        category: "simulator",
+        missable: false,
+        icon: "https://images.steamusercontent.com/ugc/14831355046295688481/52712B0288EE8D6FD48ACAD3243FBABB84A089DF/",
+        manual: [
+          "Acesse o Simulador de Treino em The Shelter.",
+          "Escolha qualquer simulação disponível e complete o objetivo principal (os objetivos secundários são opcionais).",
+          "Aguarde a tela de resultados finalizar e retornar completamente ao Abrigo."
         ]
       },
       {
-        id: "19", pt: "Às da Simulação", en: "Master of the Simulator", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Simulador de Treino (30 missões)",
+        id: "19",
+        pt: "Às da Simulação",
+        en: "Master of the Simulator",
+        summary: "Conclua o objetivo principal de todas as 30 Simulações de Treino.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-sim",
+        room: "The Shelter — Simulador de Treino",
+        category: "simulator",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/9972193227573379695/8628FC8D49C2CE8EF2747246FB0F1D78CE08B533/",
-        summary: "Conclua o objetivo principal de TODAS as simulações de treino.",
-        steps: [
-          "Desbloqueie todas as 30 Simulações de Treino evoluindo o Abrigo e coletando Dados de Treino pelos setores.",
-          "Conclua o objetivo principal de cada uma (não precisa fazer os objetivos bônus)."
+        manual: [
+          "Desbloqueie todas as 30 simulações coletando Dados de Treino nos setores e evoluindo o Abrigo.",
+          "Você NÃO precisa completar os desafios secundários — basta vencer o objetivo principal de cada uma das 30."
         ]
       },
       {
-        id: "20", pt: "Código Vermelho", en: "Red-Zoned and Loving It", cat: "Exploração", sector: "multi",
-        local: "Qualquer Zona de Perigo (ex: Entrada do Armazém S4, Setor de Pesquisa S6)",
+        id: "20",
+        pt: "Código Vermelho",
+        en: "Red-Zoned and Loving It",
+        summary: "Use um cartão vermelho para entrar em uma Zona Vermelha e eliminar todos os inimigos.",
+        sector: "multi",
+        mapSector: "sector4",
+        pinId: "s4-armazem",
+        room: "Setores 2, 3, 4 ou 6 (ex.: Entrada do Armazém / Setor de Pesquisa)",
+        category: "explore",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/12190029771347256072/9BC84DFC21F42B1E0A0AA3373DC3DAFFAE309633/",
-        summary: "Entre com cartão vermelho e limpe uma Zona de Perigo.",
-        steps: [
-          "Obtenha um Cartão Vermelho (Red Gate Key, inclusive em recompensas do Cabin).",
-          "Destranque qualquer porta de Zona Vermelha e elimine todos os inimigos lá dentro para assumir o controle."
+        manual: [
+          "Consiga um Cartão de Portão Vermelho (explorando ou como recompensa do Cabin em The Shelter).",
+          "Abra uma Zona Vermelha marcada com 'DANGER' no mapa (ex.: Distrito Comercial no Setor 2, Entrada do Armazém no Setor 4 ou Setor de Pesquisa no Setor 6).",
+          "Elimine todos os inimigos da sala para assegurar a área."
         ]
       },
       {
-        id: "21", pt: "Você Não Me Escapa", en: "You're Not Getting Away That Easy", cat: "Combate", sector: "sector2",
-        local: "Setor 2 (Beco Lateral / Distrito Comercial) ou Setor 4 (Entrada do Armazém)",
+        id: "21",
+        pt: "Você Não Me Escapa",
+        en: "You're Not Getting Away That Easy",
+        summary: "Derrote um Bot Varredor (Sweeper bot) antes que ele fuja.",
+        sector: "sector2",
+        mapSector: "sector2",
+        pinId: "s2-beco",
+        room: "Setor 2 (Beco Lateral / Distrito Comercial) ou Setor 4 (Entrada do Armazém)",
+        category: "combat",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/13414583641011307376/CFD5EFB7292EA5FE84E3BE8B0D7A886AE2D4AD42/",
         video: "https://youtu.be/q-wwDfnfkIA?si=00IxsLvoeSulb49p",
-        summary: "Derrote um Bot Varredor (Sweeper bot) antes que ele fuja.",
-        steps: [
-          "Procure Bots Varredores no Setor 2 (Beco Lateral e Distrito Comercial) ou Setor 4 (Entrada do Armazém). Se fugir, eles respawnam.",
-          "Use Stasis Net ou Overdrive Protocol para travá-lo e conclua o hack/ataque rapidamente."
+        manual: [
+          "Os bots varredores têm aparição aleatória/especial em áreas como o Beco Lateral e Distrito Comercial (Setor 2) ou Entrada do Armazém (Setor 4).",
+          "Se ele fugir, não entre em pânico: segundo o guia, eles voltam a aparecer ao revisitar o local.",
+          "Use Stasis Net ou Overdrive Protocol para travar o movimento dele e finalize o hack rapidamente."
         ]
       },
       {
-        id: "22", pt: "Parede? Que Parede?", en: "Wall? What Wall?", cat: "Exploração", sector: "sector1",
-        local: "Setor 1 (O Concurso) e paredes holográficas nos demais setores",
+        id: "22",
+        pt: "Parede? Que Parede?",
+        en: "Wall? What Wall?",
+        summary: "Encontre e revele uma parede holográfica (parede ilusória).",
+        sector: "sector1",
+        mapSector: "sector1",
+        pinId: "s1-concurso",
+        room: "Setor 1 — O Concurso (e salas laterais de outros setores)",
+        category: "explore",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/12518475872306548987/3EB88A39180ED4433D1C1D1E77DB390B66B85827/",
-        summary: "Descubra uma parede holográfica secreta (Holo-Wall).",
-        steps: [
-          "Procure por paredes com brilho holográfico sutil (parede ilusória).",
-          "Interaja ou atravesse-a — a primeira acessível fica em O Concurso no Setor 1, após o elevador pequeno."
+        manual: [
+          "Procure paredes com um leve brilho holográfico ou distorção visual nas salas laterais.",
+          "A primeira acessível fica em O Concurso (Setor 1), logo após o elevador pequeno.",
+          "Aproxime-se ou interaja/escaneie a parede falsa para revelar a passagem oculta."
         ]
       },
       {
-        id: "23", pt: "Bem Achado!", en: "Well Spotted!", cat: "Exploração", sector: "sector1",
-        local: "Qualquer Setor (ex: O Concurso no Setor 1)",
+        id: "23",
+        pt: "Bem Achado!",
+        en: "Well Spotted!",
+        summary: "Atire em um Mini Cabin escondido em qualquer setor.",
+        sector: "sector1",
+        mapSector: "sector1",
+        pinId: "s1-concurso",
+        room: "Qualquer Setor (1º fácil em O Concurso — Setor 1)",
+        category: "collect",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/11682000558411360622/E69B2C2152687E48FD133EFFBA108488AD741957/",
-        summary: "Atire no seu primeiro Mini Cabin escondido.",
-        steps: [
-          "Fique atento ao som característico dos bonequinhos Mini Cabin escondidos pelos cenários.",
-          "Mire e atire no primeiro que encontrar."
+        manual: [
+          "Fique atento ao som característico que os bonecos Mini Cabin fazem quando você está perto.",
+          "Mire e atire no primeiro Mini Cabin que localizar para desbloquear a conquista."
         ]
       },
       {
-        id: "24", pt: "Mini Caçadas Digitais", en: "Mini-Hunter Supreme", cat: "Exploração", sector: "multi",
-        local: "Todos os 5 setores principais (3 por setor = 15 no mapa)",
+        id: "24",
+        pt: "Mini Caçadas Digitais",
+        en: "Mini-Hunter Supreme",
+        summary: "Atire em todos os 15 Mini Cabins escondidos nos 5 setores.",
+        sector: "multi",
+        mapSector: "sector1",
+        pinId: "s1-entrada",
+        room: "Todos os 5 setores principais (3 por setor — Setores 1, 2, 3, 4 e 6)",
+        category: "collect",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/12540388014977273629/6E2BBCFD68A1547A96EBD5EFCF8E0F7E2E6DF865/",
         video: "https://youtu.be/C--Q-1KeEU4?si=p9j_69PMpa1dRcp5",
-        summary: "Atire em todos os 15 Mini Cabins espalhados pelos 5 setores.",
-        steps: [
-          "Há 16 Mini Cabins ao todo: 1 já fica no Abrigo e 15 ficam nos mapas (3 em cada um dos Setores 1, 2, 3, 4 e 6).",
-          "Confira na mesa do Abrigo quais você já pegou e busque os restantes."
+        manual: [
+          "Existem 15 Mini Cabins coletáveis (3 em cada um dos 5 setores principais; o 16º já começa no Abrigo).",
+          "Você pode conferir na mesa de The Shelter exatamente quais Mini Cabins já encontrou.",
+          "Dica: eles NÃO contam para os 100% do mapa — use o vídeo guia para limpar os que faltarem."
         ]
       },
       {
-        id: "25", pt: "Jóia da Prateleira", en: "Top-Shelf Item", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Impressora 3D",
+        id: "25",
+        pt: "Jóia da Prateleira",
+        en: "Top-Shelf Item",
+        summary: "Melhore qualquer arma usando Lunum Puro na Impressora 3D.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-printer",
+        room: "The Shelter — Impressora 3D",
+        category: "gear",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/18426515094032371103/8BB65233D494382DC2FE39051211CA4E7BCF01BE/",
-        summary: "Melhore qualquer arma usando Lunum Puro.",
-        steps: [
-          "Colete Lunum Puro (Pure Lunum) em cofres ou Zonas Vermelhas.",
-          "Vá até a Impressora 3D no Abrigo e aplique o upgrade que consome Lunum Puro em qualquer arma."
+        manual: [
+          "Encontre Lunum Puro explorando cofres (Safe Boxes) e completando Zonas Vermelhas.",
+          "Vá até a Impressora 3D em The Shelter e faça o upgrade de nível alto em qualquer arma que peça Lunum Puro."
         ]
       },
       {
-        id: "26", pt: "Última Parada: Meu Bolso", en: "Can't Stop, Won't Stop", cat: "Abrigo & Diana", sector: "shelter",
-        local: "The Shelter — Impressora 3D",
+        id: "26",
+        pt: "Última Parada: Meu Bolso",
+        en: "Can't Stop, Won't Stop",
+        summary: "Imprima todas as armas, nós de hack e habilidades da história principal.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-printer",
+        room: "The Shelter — Impressora 3D",
+        category: "gear",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/11958553132356781356/10A95275E71C5181C1182EF36F4C489C6A3442A7/",
-        summary: "Imprima todas as armas, nodos de hack e habilidades da história.",
-        steps: [
-          "Desbloqueie os projetos completando cartelas de bingo do Cabin, simulações de treino e explorando os mapas.",
-          "Imprima cada arma, nodo de hack e habilidade pelo menos uma vez na Impressora 3D do Abrigo."
+        manual: [
+          "Desbloqueie todos os projetos fazendo os Bingos do Cabin, Simulações de Treino e explorando os mapas.",
+          "Na Impressora 3D de The Shelter, fabrique pelo menos uma vez cada arma, nó de hack e habilidade da história principal (não precisa maximizar todos os níveis)."
         ]
       },
       {
-        id: "27", pt: "Explorador do Berço", en: "Cradle Surveyor", cat: "Exploração", sector: "multi",
-        local: "Qualquer setor completo (Setor 1 é o mais rápido)",
+        id: "27",
+        pt: "Explorador do Berço",
+        en: "Cradle Surveyor",
+        summary: "Atinja 100% de progresso em qualquer um dos setores.",
+        sector: "multi",
+        mapSector: "sector1",
+        pinId: "s1-dist",
+        room: "Qualquer Setor (Setor 1 é o mais rápido para 100%)",
+        category: "explore",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/17792906373977069614/D32B7DFCF7B096D7EF5180545570544E9765F319/",
-        summary: "Alcance 100% de exploração em qualquer mapa do jogo.",
-        steps: [
-          "Escolha um setor (Setor 1 é o mais rápido) e colete todos os Cofres, Lunum Puro, LMTs, Mods, Expansores, Cartuchos, Dados de Treino e recompensas de Red Zones.",
-          "Mini Cabins e Escotilhas não afetam a porcentagem de 100%."
+        manual: [
+          "Escolha um setor (o Setor 1: Solar Powerplant tem menos salas e é o mais rápido).",
+          "Colete todos os Cofres, Lunum Puro, LMTs, Mods, Expansores, Porta-cartuchos, Dados de Treino e Zonas Vermelhas desse setor até o indicador bater 100%."
         ]
       },
       {
-        id: "28", pt: "Escapista", en: "Escape Artist", cat: "Exploração", sector: "multi",
-        local: "Todos os 5 setores principais (27 Escotilhas; última no Setor 6)",
+        id: "28",
+        pt: "Escapista",
+        en: "Escape Artist",
+        summary: "Destranque todas as escotilhas de fuga (Escape Hatches) do jogo.",
+        sector: "multi",
+        mapSector: "sector6",
+        pinId: "s6-porto",
+        room: "Todos os 5 setores (a última fica no Setor 6 — Central Port)",
+        category: "explore",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/15965348999633817897/01D97CBC5B3F9E50AB4EF20AF81FE64EF4B866DA/",
-        summary: "Destranque todas as 27 escotilhas de fuga.",
-        steps: [
-          "Abra todas as 27 escotilhas de fuga espalhadas pelos 5 setores principais durante sua progressão.",
-          "A última escotilha fica no Setor 6 — Central Port."
+        manual: [
+          "Ative todas as 27 escotilhas de fuga de retorno rápido ao Abrigo distribuídas pelos Setores 1, 2, 3, 4 e 6.",
+          "Quase todas ficam no caminho principal; a conquista costuma liberar ao destrancar a última no Setor 6."
         ]
       },
       {
-        id: "29", pt: "Desafio Lunar", en: "A Lunar Challenge", cat: "Pós-Jogo", sector: "special",
-        local: "Setor Especial — 1ª Câmara de Teste",
+        id: "29",
+        pt: "Desafio Lunar",
+        en: "A Lunar Challenge",
+        summary: "Complete uma das câmaras de teste no Setor Especial.",
+        sector: "special",
+        mapSector: "special",
+        pinId: "sp-camaras",
+        room: "Setor Especial — Câmaras de Teste 1–10",
+        category: "postgame",
+        missable: false,
         icon: "https://images.steamusercontent.com/ugc/9261964317727900504/CAAB108F35191B47F70A2E62D34D32855343B4E8/",
-        summary: "Complete um desafio no Setor Especial (Sinal Desconhecido).",
-        steps: [
-          "Após zerar a campanha pela primeira vez, entre no modo Sinal Desconhecido.",
-          "Conclua qualquer uma das 10 câmaras de teste do Setor Especial."
+        manual: [
+          "Após concluir a campanha uma vez, acesse o modo Sinal Desconhecido (Setor Especial).",
+          "Entre na primeira câmara de teste disponível e conclua o desafio para desbloquear."
         ]
       },
       {
-        id: "30", pt: "Trinca Fatal", en: "Round 'Em Up", cat: "Combate", sector: "sector2",
-        local: "Instalação de Reciclagem Lim (Setor 2) ou Simulação 10 (Mouse Trap)",
+        id: "30",
+        pt: "Trinca Fatal",
+        en: "Round 'Em Up",
+        summary: "Derrote 3 inimigos ao mesmo tempo usando o Reciclador de LNA.",
+        sector: "sector2",
+        mapSector: "sector2",
+        pinId: "s2-lim",
+        room: "Setor 2 — Inst. de Reciclagem Lim (ou Simulador: Mouse Trap)",
+        category: "combat",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/9881809181823954728/2D8EDF5D1950E1AF110898AC9BC203FE7A9C4DA5/",
         video: "https://youtu.be/lMPm26YSu70?si=H1qXa7saRpNpSzv3",
-        summary: "Mate 3 inimigos ao mesmo tempo usando o Reciclador de LNA (Lim).",
-        steps: [
-          "Vá até a Instalação de Reciclagem Lim no Setor 2 (sala das 6 placas amarelas) ou abra a Simulação 10 (Mouse Trap).",
-          "Atraia 3 ou mais inimigos com isca (Decoy) para cima das placas e ative o painel do reciclador para eliminá-los juntos."
+        manual: [
+          "Vá à Instalação de Reciclagem Lim no Setor 2 (sala com 6 placas amarelas no chão) ou use o Training Sim 10 (Mouse Trap) no Abrigo.",
+          "Atraia 3 ou mais inimigos sobre as placas usando o chamariz (Decoy) e hackeie o painel para ativar o reciclador e derrotá-los juntos."
         ]
       },
       {
-        id: "31", pt: "Pulso de Coragem", en: "Courage in Desperation", cat: "Combate", sector: "sector4",
-        local: "Plataforma da Mina / Local Principal de Escavação (Setor 4)",
+        id: "31",
+        pt: "Pulso de Coragem",
+        en: "Courage in Desperation",
+        summary: "Enfrente e repila o Escavador durante a travessia das Minas de Lunum.",
+        sector: "sector4",
+        mapSector: "sector4",
+        pinId: "s4-escav",
+        room: "Setor 4 — Plataforma da Mina / Local Principal de Escavação",
+        category: "combat",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/15467640318033618794/8212CBDCC505A199456473176D62C65B75A8E9E5/",
-        summary: "Enfrente e repila o Escavador durante a travessia das minas.",
-        steps: [
-          "Nas áreas abertas do Setor 4 (Lunum Mines), quando o Escavador atacar durante a fase (antes da luta final), não fuja.",
-          "Hackeie e atire na boca dele até fazê-lo recuar e deixar você explorar em paz."
+        manual: [
+          "Durante a exploração do Setor 4 (antes da luta final), o Escavador tenta emboscar você no solo.",
+          "Em vez de apenas fugir, desça para atraí-lo, desvie das faíscas no chão, hackeie e atire na boca dele até ele recuar e deixar você explorar em paz."
         ]
       },
       {
-        id: "32", pt: "Me Empresta Isso Aí?", en: "Can I Borrow That?", cat: "Combate", sector: "sector4",
-        local: "Encontros com inimigos Defender (Setor 4 em diante)",
+        id: "32",
+        pt: "Me Empresta Isso Aí?",
+        en: "Can I Borrow That?",
+        summary: "Use o hack de confusão para roubar o escudo de um inimigo.",
+        sector: "sector4",
+        mapSector: "sector4",
+        pinId: "s4-escav",
+        room: "Setor 4 — Local Principal de Escavação (e encontros seguintes)",
+        category: "combat",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/15623803746189152359/DACA73AC0BC43C525464AAB0114C93B97AB9E6BD/",
         video: "https://youtu.be/iHSmmPUNtNM?si=wXOSwKwyRvgNrZEu",
-        summary: "Use o hack de confusão para roubar o escudo de um inimigo.",
-        steps: [
-          "Ao enfrentar um robô pesado Defender com escudo frontal (a partir do Setor 4), inicie o hack.",
-          "Passe pelo nodo Confuse (Confusão) para desorientá-lo e tomar o escudo dele."
+        manual: [
+          "Encontre um robô grande com escudos frontais (Defender), comum a partir do Setor 4.",
+          "Inicie o hack passando por um nodo de Confusão (Confuse) para atordoá-lo e tomar o escudo dele."
         ]
       },
       {
-        id: "33", pt: "Varredura Cibernética", en: "Clean Up on Aisle Three", cat: "Combate", sector: "sector6",
-        local: "Setor 6 — Central Port (após liberar Purificar no Setor 5)",
+        id: "33",
+        pt: "Varredura Cibernética",
+        en: "Clean Up on Aisle Three",
+        summary: "Purifique 3 ou mais inimigos corrompidos ao mesmo tempo.",
+        sector: "sector6",
+        mapSector: "sector6",
+        pinId: "s6-pesquisa",
+        room: "Setor 6 — Setor de Pesquisa (após liberar Purificar no Setor 5)",
+        category: "combat",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/17000132485621884860/6331136934AD268D00C43DD0B641F8C8C9A0E336/",
         video: "https://youtu.be/JunFw5pU4ko?si=jhNPslnQ0BfG5Hxl",
-        summary: "Purifique 3 ou mais inimigos corrompidos de uma só vez.",
-        steps: [
-          "Após desbloquear a habilidade Purificar (Cleanse) no Setor 5, atraia pelo menos 3 inimigos corrompidos próximos no Setor 6.",
-          "Segure o botão de Purificar até carregar e solte atingindo os 3 simultaneamente."
+        manual: [
+          "A habilidade Purificar (Cleanse) é liberada no Setor 5.",
+          "No Setor 6 (como no Setor de Pesquisa), junte 3 ou mais inimigos corrompidos próximos uns dos outros.",
+          "Segure o botão do Purificar para carregar a área e solte quando os 3 estiverem no alcance."
         ]
       },
       {
-        id: "34", pt: "É Mais de 6.000", en: "IT'S OVER 6000!", cat: "Combate", sector: "shelter",
-        local: "The Shelter — Simulação 07 (Project Pierce) ou chefes",
+        id: "34",
+        pt: "É Mais de 6.000",
+        en: "IT'S OVER 6000!",
+        summary: "Cause mais de 6.000 de dano com disparos em um único segundo.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-sim",
+        room: "The Shelter — Simulador (Project Pierce) ou Chefes",
+        category: "combat",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/16581971611831434877/766BE76F68B7520736CE04F46B3B76F0DAEB7FD0/",
-        summary: "Cause mais de 6.000 de dano com arma em um segundo.",
-        steps: [
-          "Abra a Simulação de Treino 07 (Project Pierce) no Abrigo.",
-          "Dispare o Charge Piercer totalmente carregado em um alvo vulnerável para ultrapassar 6.000 de dano instantaneamente."
+        manual: [
+          "Forma mais fácil: abra o Training Sim 07 (Project Pierce) no Simulador de The Shelter.",
+          "Carregue totalmente o disparo do Charge Piercer em um alvo vulnerável para ultrapassar 6.000 de dano em 1 segundo.",
+          "Também funciona contra chefes no fim do jogo durante janelas de dano amplificado."
         ]
       },
       {
-        id: "35", pt: "Quem Precisa de Armas?!", en: "Who Needs Guns!?", cat: "Combate", sector: "shelter",
-        local: "The Shelter — Simulação Crack & Crash ou combate com Offense Mode",
+        id: "35",
+        pt: "Quem Precisa de Armas?!",
+        en: "Who Needs Guns!?",
+        summary: "Cause mais de 3.000 de dano em um único hack da Diana.",
+        sector: "shelter",
+        mapSector: "shelter",
+        pinId: "sh-sim",
+        room: "The Shelter — Simulador (Crack & Crash) ou Combate com Offense Mode",
+        category: "combat",
+        missable: true,
         icon: "https://images.steamusercontent.com/ugc/11348402810895587180/0A72B362E8DF55B9350D9132FB0E27EDFA6BE3C9/",
-        summary: "Cause mais de 3.000 de dano com um único hack da Diana.",
-        steps: [
-          "Na Simulação Crack & Crash, junte Sticky Bombs e 3 power-ups Expose para empilhar dano massivo no hack.",
-          "Em combate normal, equipe o chip Offense Mode na Diana com nodos Decode/Expose evoluídos e encadeie o máximo de blocos antes de finalizar."
+        manual: [
+          "Forma mais fácil: no Simulador (Crack & Crash), colete bombas adesivas e 3 bônus Expose para fechar um hack acima de 3.000 de dano.",
+          "Em combate livre, equipe o chip Offense Mode na Diana + nodos Decode/Expose evoluídos e encadeie o maior caminho possível na matriz."
         ]
       }
     ];
 
     // =========================================================================
-    // 3. INDEXEDDB PARA FOTOS LOCAIS E MAPAS DOS SETORES
+    // 3. ESTADO, PERSISTÊNCIA (LOCALSTORAGE + INDEXEDDB) & CARREGADOR DE MAPAS
     // =========================================================================
-    const IDB_NAME = "pragmata_minimal_assets_v1";
-    let idb = null;
+    const STORAGE_KEY = "pragmata_tracker_v4";
+    const MAP_FOLDER_KEY = "pragmata_map_folder_v1";
+    const DEFAULT_PROGRESS = {
+      "1": { earned: true, earned_time: 1798575240 },
+      "18": { earned: true, earned_time: 1798576980 } // 29/12/2026 17:43 BRT
+    };
 
-    function openDB() {
-      return new Promise(resolve => {
-        if (!("indexedDB" in window)) return resolve(null);
-        try {
-          const req = indexedDB.open(IDB_NAME, 1);
-          req.onupgradeneeded = e => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos");
-            if (!db.objectStoreNames.contains("maps")) db.createObjectStore("maps");
-          };
-          req.onsuccess = e => resolve(e.target.result);
-          req.onerror = () => resolve(null);
-        } catch { resolve(null); }
-      });
-    }
-
-    function idbPut(store, key, val) {
-      return new Promise(resolve => {
-        if (!idb) return resolve(false);
-        try {
-          const tx = idb.transaction(store, "readwrite");
-          tx.objectStore(store).put(val, key);
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-        } catch { resolve(false); }
-      });
-    }
-
-    function idbGetAll(store) {
-      return new Promise(resolve => {
-        if (!idb) return resolve({});
-        try {
-          const tx = idb.transaction(store, "readonly");
-          const out = {};
-          const req = tx.objectStore(store).openCursor();
-          req.onsuccess = e => {
-            const c = e.target.result;
-            if (c) { out[c.key] = c.value; c.continue(); } else resolve(out);
-          };
-          req.onerror = () => resolve({});
-        } catch { resolve({}); }
-      });
-    }
-
-    function idbClear(store) {
-      return new Promise(resolve => {
-        if (!idb) return resolve(false);
-        try {
-          const tx = idb.transaction(store, "readwrite");
-          tx.objectStore(store).clear();
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-        } catch { resolve(false); }
-      });
-    }
-
-    function fileToDataURL(file) {
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = reject;
-        r.readAsDataURL(file);
-      });
-    }
-
-    // =========================================================================
-    // 4. ESTADO DA APLICAÇÃO
-    // =========================================================================
-    const STORAGE_KEY = "pragmata_minimal_progress_v1";
-    let progress = {};
-    let localPhotos = {};
-    let mapAssets = {};
-
-    let activeTab = "achievements"; // achievements | maps | sync
-    let groupMode = "sector";       // sector | category | flat
-    let statusFilter = "all";       // all | pending | completed
-    let subFilter = "all";          // all | sectorId | categoryName
+    let progress = loadProgress();
+    let activeTab = "achievements";
+    let groupMode = "sector";      // 'sector' | 'category' | 'flat'
+    let statusFilter = "all";      // 'all' | 'done' | 'pending'
+    let subFilter = "all";         // sectorId ou categoryId
     let searchQuery = "";
-    let activeMapSector = "shelter";
-    let showMapLabels = true;
-    let activeMapPinId = null;
-    let activeSheetId = null;
-    let toastTimer = null;
 
-    function getDefaultProgress() {
-      const def = {};
-      ACHIEVEMENTS.forEach(a => { def[a.id] = { earned: false, earned_time: 0 }; });
-      // Pré-marcar #01 (29/12/2026 17:14) e #18 (29/12/2026 17:43)
-      def["1"] = { earned: true, earned_time: 1798575240 };
-      def["18"] = { earned: true, earned_time: 1798576980 };
-      return def;
-    }
+    let activeMapSector = "shelter";
+    let activeMapPinId = null;
+    let showMapLabels = true;
+    let currentDetailId = null;
+
+    let photoAssets = {};          // { "1": dataUrl, ... } (IndexedDB)
+    let mapAssets = {};            // { "shelter": dataUrl, ... } (IndexedDB upload manual)
+    let mapUploadNames = {};       // { "shelter": "The Shelter.png", ... }
+    let autoMapMatches = {};       // { "shelter": { url, label }, ... } (encontrados pelo nome)
+    let customMapFolder = localStorage.getItem(MAP_FOLDER_KEY) || "";
 
     function loadProgress() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          progress = JSON.parse(raw);
-          return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") return parsed;
         }
-      } catch (e) { console.error(e); }
-      progress = getDefaultProgress();
-      saveProgress();
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_PROGRESS));
     }
 
     function saveProgress() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) { console.error(e); }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+      } catch (e) {}
+    }
+
+    // IndexedDB para persistir fotos e mapas carregados pelo usuário
+    const IDB_NAME = "PragmataAssetsDB";
+    const IDB_VER = 2;
+
+    function openAssetsDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, IDB_VER);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos");
+          if (!db.objectStoreNames.contains("maps")) db.createObjectStore("maps");
+          if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbPut(storeName, key, val) {
+      try {
+        const db = await openAssetsDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, "readwrite");
+          tx.objectStore(storeName).put(val, key);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {}
+    }
+
+    async function idbGetAll(storeName) {
+      const out = {};
+      try {
+        const db = await openAssetsDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(storeName, "readonly");
+          const req = tx.objectStore(storeName).openCursor();
+          req.onsuccess = (e) => {
+            const cursor = e.target.result;
+            if (cursor) {
+              out[cursor.key] = cursor.value;
+              cursor.continue();
+            } else {
+              resolve();
+            }
+          };
+          req.onerror = () => resolve();
+        });
+      } catch (e) {}
+      return out;
+    }
+
+    async function idbClearAll() {
+      try {
+        const db = await openAssetsDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(["photos", "maps", "meta"], "readwrite");
+          tx.objectStore("photos").clear();
+          tx.objectStore("maps").clear();
+          tx.objectStore("meta").clear();
+          tx.oncomplete = resolve;
+          tx.onerror = resolve;
+        });
+      } catch (e) {}
     }
 
     // =========================================================================
-    // 5. UTILITÁRIOS (DATAS, TOAST, CLIPBOARD & ÍCONES COM FALLBACK)
+    // 4. BUSCA AUTOMÁTICA DAS FOTOS DOS MAPAS PELOS NOMES DOS ARQUIVOS
     // =========================================================================
-    function showToast(msg, type = "info") {
-      const toast = document.getElementById("toast");
-      const dot = document.getElementById("toast-dot");
-      const msgEl = document.getElementById("toast-msg");
-      if (!toast || !msgEl) return;
+    function buildMapCandidates(sec) {
+      const folders = [];
+      const cleanedCustom = customMapFolder.trim().replace(/\\/g, "/");
+      if (cleanedCustom) {
+        folders.push(cleanedCustom.endsWith("/") ? cleanedCustom : cleanedCustom + "/");
+      }
+      ["", "mapas/", "maps/", "images/", "img/"].forEach((f) => {
+        if (!folders.includes(f)) folders.push(f);
+      });
 
-      msgEl.textContent = msg;
-      const dotColors = {
-        success: "bg-emerald-400",
-        error: "bg-rose-400",
-        info: "bg-sky-400"
+      const candidates = [];
+      const seen = new Set();
+
+      const addCandidate = (folder, filename) => {
+        const rawPath = folder + filename;
+        if (seen.has(rawPath)) return;
+        seen.add(rawPath);
+        candidates.push({
+          raw: rawPath,
+          url: encodeURI(rawPath),
+          label: rawPath
+        });
       };
-      dot.className = `w-2 h-2 rounded-full shrink-0 ${dotColors[type] || "bg-amber-400"}`;
 
-      toast.classList.remove("opacity-0", "translate-y-4");
-      toast.classList.add("opacity-100", "translate-y-0");
+      // Prioridade 1: nome exato padrão (ex.: "Setor 1 Solar Powerplant.jpg", "The Shelter.png") em todas as pastas
+      for (const folder of folders) {
+        addCandidate(folder, sec.defaultFile);
+      }
 
+      // Prioridade 2: variações de extensão e aliases nas pastas mais prováveis (mesma pasta, pasta custom e mapas/)
+      const primaryFolders = folders.slice(0, cleanedCustom ? 3 : 2);
+      for (const folder of primaryFolders) {
+        for (const base of sec.fileAliases) {
+          for (const ext of sec.exts) {
+            addCandidate(folder, `${base}.${ext}`);
+          }
+        }
+      }
+
+      return candidates;
+    }
+
+    function probeSingleImage(url) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img.naturalWidth > 0);
+        img.onerror = () => resolve(false);
+        img.src = url;
+      });
+    }
+
+    async function probeMapByName(secId) {
+      const sec = SECTORS[secId];
+      if (!sec || !sec.defaultFile) return false;
+      const candidates = buildMapCandidates(sec);
+      for (const cand of candidates) {
+        const ok = await probeSingleImage(cand.url);
+        if (ok) {
+          autoMapMatches[secId] = { url: cand.url, label: cand.label };
+          return true;
+        }
+      }
+      delete autoMapMatches[secId];
+      return false;
+    }
+
+    async function probeAllMapsByNames(notify = false) {
+      const results = await Promise.all(MAP_SECTOR_IDS.map((id) => probeMapByName(id)));
+      const foundCount = results.filter(Boolean).length;
+      refreshAll();
+      if (notify) {
+        if (foundCount > 0) {
+          showToast(`${foundCount} mapa(s) carregado(s) automaticamente pelos nomes!`, "success");
+        } else {
+          showToast("Nenhum arquivo encontrado nessa pasta. Você pode usar 'Carregar pasta de Mapas'.", "info");
+        }
+      }
+      return foundCount;
+    }
+
+    function getActiveMapSource(secId) {
+      if (mapAssets[secId]) {
+        return {
+          src: mapAssets[secId],
+          sourceType: "upload",
+          fileLabel: mapUploadNames[secId] || SECTORS[secId].defaultFile
+        };
+      }
+      if (autoMapMatches[secId]) {
+        return {
+          src: autoMapMatches[secId].url,
+          sourceType: "auto",
+          fileLabel: autoMapMatches[secId].label
+        };
+      }
+      return {
+        src: null,
+        sourceType: "blueprint",
+        fileLabel: SECTORS[secId]?.defaultFile || ""
+      };
+    }
+
+    // =========================================================================
+    // 5. FUNÇÕES UTILITÁRIAS (FORMATAÇÃO, DATA/HORA, CLIPBOARD, TOAST, ÍCONES)
+    // =========================================================================
+    function normalizeText(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function isEarned(id) {
+      return !!(progress[id] && progress[id].earned);
+    }
+
+    function getEarnedTime(id) {
+      return (progress[id] && Number(progress[id].earned_time)) || 0;
+    }
+
+    function unixToDatetimeLocal(ts) {
+      const d = ts ? new Date(ts * 1000) : new Date();
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function datetimeLocalToUnix(val) {
+      if (!val) return Math.floor(Date.now() / 1000);
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? Math.floor(Date.now() / 1000) : Math.floor(d.getTime() / 1000);
+    }
+
+    function formatShortDate(ts) {
+      if (!ts) return "";
+      const d = new Date(ts * 1000);
+      if (isNaN(d.getTime())) return "";
+      return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = "info") {
+      const el = document.getElementById("toast");
+      const dot = document.getElementById("toast-dot");
+      const txt = document.getElementById("toast-msg");
+      if (!el || !txt) return;
+      txt.textContent = msg;
+      dot.className = "w-2 h-2 rounded-full shrink-0 " + (
+        type === "success" ? "bg-emerald-400" :
+        type === "error" ? "bg-rose-400" : "bg-sky-400"
+      );
+      el.classList.remove("opacity-0", "translate-y-4", "pointer-events-none");
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
-        toast.classList.add("opacity-0", "translate-y-4");
-        toast.classList.remove("opacity-100", "translate-y-0");
+        el.classList.add("opacity-0", "translate-y-4", "pointer-events-none");
       }, 2800);
     }
 
@@ -1091,223 +1559,161 @@
         ta.style.top = "-9999px";
         document.body.appendChild(ta);
         ta.select();
+        ta.setSelectionRange(0, text.length);
         const ok = document.execCommand("copy");
         document.body.removeChild(ta);
         if (ok) {
           showToast(successMsg, "success");
-        } else {
-          showToast("Não foi possível copiar automaticamente.", "error");
+          return;
         }
-      } catch (err) {
-        console.error(err);
-        showToast("Erro ao copiar texto.", "error");
+      } catch (e) {}
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg, "success"))
+          .catch(() => showToast("Não foi possível copiar automaticamente.", "error"));
+      } else {
+        showToast("Não foi possível copiar automaticamente.", "error");
       }
     }
 
-    function normalizeText(str) {
-      return String(str || "")
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
+    function fileToDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
     }
 
-    function unixToDatetimeLocal(unix) {
-      const date = unix && unix > 0 ? new Date(unix * 1000) : new Date();
-      const pad = n => String(n).padStart(2, "0");
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    function fallbackBadgeSvg(id) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#181F2E"/><rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="2"/><text x="32" y="38" text-anchor="middle" fill="#38BDF8" font-family="monospace" font-size="20" font-weight="700">#${pad2(id)}</text></svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     }
 
-    function datetimeLocalToUnix(val) {
-      if (!val) return 0;
-      const d = new Date(val);
-      return isNaN(d.getTime()) ? 0 : Math.floor(d.getTime() / 1000);
-    }
-
-    function formatUnixBR(unix) {
-      if (!unix || unix <= 0) return "";
-      const d = new Date(unix * 1000);
-      if (isNaN(d.getTime())) return "";
-      const pad = n => String(n).padStart(2, "0");
-      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    }
-
-    function iconTag(item, sizeClass = "w-12 h-12") {
-      const src = localPhotos[item.id] || item.icon || "";
-      const isDone = Boolean(progress[item.id]?.earned);
-      const borderClass = isDone ? "border-amber-400/50" : "border-white/[0.1]";
-      return `
-        <div class="${sizeClass} rounded-xl overflow-hidden bg-[#090C12] border ${borderClass} relative shrink-0 flex items-center justify-center">
-          <svg class="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15l-3.5 2 .7-3.9L6.4 10.3l3.9-.6L12 6.2l1.7 3.5 3.9.6-2.8 2.8.7 3.9L12 15z" />
-          </svg>
-          ${src ? `<img src="${src}" alt="${item.pt}" loading="lazy" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover" />` : ""}
-        </div>
-      `;
+    function iconTag(ach, sizeClass = "w-12 h-12") {
+      const src = photoAssets[ach.id] || ach.icon || fallbackBadgeSvg(ach.id);
+      const fallback = fallbackBadgeSvg(ach.id);
+      return `<img src="${src}" alt="${escapeHtml(ach.pt)}" loading="lazy" onerror="this.onerror=null;this.src='${fallback}'" class="${sizeClass} rounded-xl object-cover bg-[#181F2E] border border-white/[0.08] shrink-0" />`;
     }
 
     // =========================================================================
-    // 6. PROGRESSO, FILTROS & RENDERIZAÇÃO DA ABA 1 (CONQUISTAS)
+    // 6. PROGRESSO, FILTROS & RENDERIZAÇÃO DA ABA CONQUISTAS
     // =========================================================================
     function updateHeaderProgress() {
       const total = ACHIEVEMENTS.length;
-      const done = ACHIEVEMENTS.filter(a => progress[a.id]?.earned).length;
-      const pct = total ? Math.round((done / total) * 100) : 0;
-
-      const countEl = document.getElementById("header-count");
-      const pctEl = document.getElementById("header-percent");
-      const barEl = document.getElementById("header-progress-bar");
-
-      if (countEl) countEl.textContent = `${done} / ${total}`;
-      if (pctEl) pctEl.textContent = `${pct}%`;
-      if (barEl) barEl.style.width = `${pct}%`;
+      const done = ACHIEVEMENTS.filter((a) => isEarned(a.id)).length;
+      const pct = Math.round((done / total) * 100);
+      document.getElementById("header-count").textContent = `${done} / ${total}`;
+      document.getElementById("header-percent").textContent = `${pct}%`;
+      document.getElementById("header-progress-bar").style.width = `${pct}%`;
     }
 
-    function updateSyncCounters() {
-      const photosEl = document.getElementById("sync-photos-count");
-      const mapsEl = document.getElementById("sync-maps-count");
-      const previewEl = document.getElementById("sync-json-preview");
+    function getFilteredAchievements() {
+      const q = normalizeText(searchQuery.trim());
+      return ACHIEVEMENTS.filter((a) => {
+        const done = isEarned(a.id);
+        if (statusFilter === "done" && !done) return false;
+        if (statusFilter === "pending" && done) return false;
 
-      if (photosEl) photosEl.textContent = `Fotos: ${Object.keys(localPhotos).length}/35`;
-      if (mapsEl) mapsEl.textContent = `Mapas: ${Object.keys(mapAssets).length}/${MAP_SECTOR_IDS.length}`;
-      if (previewEl) previewEl.textContent = buildExportJson();
+        if (subFilter !== "all") {
+          if (groupMode === "sector" && a.sector !== subFilter) return false;
+          if (groupMode === "category" && a.category !== subFilter) return false;
+        }
+
+        if (q) {
+          const hay = normalizeText(`${a.id} #${pad2(a.id)} ${a.pt} ${a.en} ${a.summary} ${a.room} ${SECTORS[a.sector]?.full || ""} ${CATEGORIES[a.category]?.name || ""}`);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
     }
 
-    function setGroupMode(mode) {
-      groupMode = mode;
-      subFilter = "all";
-      renderFilterControls();
-      renderAchievementsList();
-    }
-
-    function setStatusFilter(val) {
-      statusFilter = val;
-      renderFilterControls();
-      renderAchievementsList();
-    }
-
-    function setSubFilter(val) {
-      subFilter = val;
-      renderFilterControls();
-      renderAchievementsList();
-    }
-
-    function resetFilters() {
-      statusFilter = "all";
-      subFilter = "all";
-      searchQuery = "";
-      const input = document.getElementById("search-input");
-      const clearBtn = document.getElementById("btn-clear-search");
-      if (input) input.value = "";
-      if (clearBtn) clearBtn.classList.add("hidden");
-      renderFilterControls();
-      renderAchievementsList();
-    }
-
-    function renderFilterControls() {
-      // Botões segmentados de agrupamento
-      document.querySelectorAll(".group-btn").forEach(btn => {
+    function renderFilterPills() {
+      // Botões segmentados de modo de agrupamento
+      document.querySelectorAll(".group-btn").forEach((btn) => {
         const active = btn.dataset.group === groupMode;
-        btn.className = `group-btn py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
-          active
-            ? "bg-white/[0.1] text-white shadow-sm"
-            : "text-slate-400 hover:text-slate-200"
-        }`;
+        btn.className = "group-btn py-2 rounded-lg text-xs font-semibold transition cursor-pointer " + (
+          active ? "bg-sky-400/15 text-sky-300 border border-sky-400/30" : "text-slate-400 hover:text-slate-200 border border-transparent"
+        );
       });
 
-      // Pílulas de status
-      const total = ACHIEVEMENTS.length;
-      const done = ACHIEVEMENTS.filter(a => progress[a.id]?.earned).length;
-      const pending = total - done;
+      const doneCount = ACHIEVEMENTS.filter((a) => isEarned(a.id)).length;
+      const pendingCount = ACHIEVEMENTS.length - doneCount;
 
-      const statusOptions = [
-        { id: "all", label: `Todas (${total})` },
-        { id: "pending", label: `Pendentes (${pending})` },
-        { id: "completed", label: `Concluídas (${done})` }
+      const statuses = [
+        { id: "all", label: `Todas (${ACHIEVEMENTS.length})` },
+        { id: "pending", label: `Pendentes (${pendingCount})` },
+        { id: "done", label: `Concluídas (${doneCount})` }
       ];
 
-      const statusContainer = document.getElementById("status-pills");
-      if (statusContainer) {
-        statusContainer.innerHTML = statusOptions.map(opt => {
-          const active = statusFilter === opt.id;
-          return `
-            <button type="button" onclick="setStatusFilter('${opt.id}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border ${
-              active
-                ? "bg-amber-500/15 text-amber-300 border-amber-400/40"
-                : "bg-[#121722] text-slate-400 border-white/[0.08] hover:text-slate-200"
-            }">${opt.label}</button>
-          `;
-        }).join("");
-      }
+      document.getElementById("status-pills").innerHTML = statuses.map((s) => {
+        const active = statusFilter === s.id;
+        return `<button type="button" onclick="setStatusFilter('${s.id}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+          active
+            ? "bg-amber-400/15 text-amber-300 border-amber-400/35"
+            : "bg-[#121722] text-slate-400 border-white/[0.08] hover:text-slate-200"
+        }">${s.label}</button>`;
+      }).join("");
 
-      // Pílulas secundárias (Setor ou Categoria)
-      const subContainer = document.getElementById("subfilter-pills");
-      if (!subContainer) return;
-
+      const subEl = document.getElementById("subfilter-pills");
       if (groupMode === "flat") {
-        subContainer.innerHTML = "";
-        subContainer.classList.add("hidden");
+        subEl.innerHTML = "";
         return;
       }
 
-      subContainer.classList.remove("hidden");
-      let items = [];
-      if (groupMode === "sector") {
-        const sectorOrder = ["shelter", "sector1", "sector2", "sector3", "sector4", "sector5", "sector6", "special", "multi"];
-        items = [
-          { id: "all", label: "Todos os setores" },
-          ...sectorOrder.map(id => ({ id, label: SECTORS[id].name }))
-        ];
-      } else if (groupMode === "category") {
-        items = [
-          { id: "all", label: "Todas as categorias" },
-          ...CATEGORIES.map(c => ({ id: c, label: c }))
-        ];
-      }
+      const items = groupMode === "sector"
+        ? [{ id: "all", label: "Todos os Setores" }, ...Object.values(SECTORS).map((s) => ({ id: s.id, label: s.name }))]
+        : [{ id: "all", label: "Todas as Categorias" }, ...Object.values(CATEGORIES).map((c) => ({ id: c.id, label: c.name }))];
 
-      subContainer.innerHTML = items.map(opt => {
-        const active = subFilter === opt.id;
-        return `
-          <button type="button" onclick="setSubFilter('${opt.id.replace(/'/g, "\\'")}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer border ${
-            active
-              ? "bg-sky-400/15 text-sky-300 border-sky-400/40"
-              : "bg-[#121722] text-slate-400 border-white/[0.08] hover:text-slate-200"
-          }">${opt.label}</button>
-        `;
+      subEl.innerHTML = items.map((it) => {
+        const active = subFilter === it.id;
+        return `<button type="button" onclick="setSubFilter('${it.id}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+          active
+            ? "bg-sky-400/15 text-sky-300 border-sky-400/35"
+            : "bg-[#121722] text-slate-400 border-white/[0.08] hover:text-slate-200"
+        }">${it.label}</button>`;
       }).join("");
     }
 
-    function renderAchievementCard(item) {
-      const entry = progress[item.id] || { earned: false, earned_time: 0 };
-      const isDone = Boolean(entry.earned);
-      const timeLabel = isDone ? formatUnixBR(entry.earned_time) : "";
+    function renderAchievementCard(ach, compact = false) {
+      const done = isEarned(ach.id);
+      const ts = getEarnedTime(ach.id);
+      const secName = SECTORS[ach.sector]?.name || "";
+      const catName = CATEGORIES[ach.category]?.name || "";
 
       return `
-        <article onclick="openSheet('${item.id}')" class="surface-card ${isDone ? 'is-done' : ''} rounded-2xl p-3 flex items-center gap-3 cursor-pointer">
-          ${iconTag(item, "w-12 h-12")}
+        <article
+          onclick="openDetail('${ach.id}')"
+          class="surface-card ${done ? "is-done" : ""} rounded-2xl ${compact ? "p-3" : "p-3.5"} flex items-center gap-3 cursor-pointer"
+        >
+          ${iconTag(ach, compact ? "w-11 h-11" : "w-12 h-12")}
 
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5">
-              <span class="font-mono text-[10px] ${isDone ? 'text-amber-400' : 'text-slate-500'}">#${item.id.padStart(2, "0")}</span>
-              <h3 class="text-sm font-semibold text-white truncate">${item.pt}</h3>
+              <span class="font-mono text-[10px] text-slate-500">#${pad2(ach.id)}</span>
+              <h3 class="text-sm font-semibold text-white truncate">${escapeHtml(ach.pt)}</h3>
+              ${ach.missable ? `<span class="shrink-0 text-[9px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/25">Atenção</span>` : ""}
             </div>
-            <p class="text-xs text-slate-400 line-clamp-1 mt-0.5">${item.summary}</p>
-            <div class="flex items-center gap-2 mt-1 text-[11px] min-w-0">
-              <span class="text-sky-400/90 truncate">📍 ${item.local}</span>
-              ${timeLabel ? `<span class="font-mono text-[10px] text-amber-400/90 shrink-0">• ${timeLabel}</span>` : ""}
+            <p class="text-xs text-slate-400 line-clamp-2 mt-0.5 leading-snug">${escapeHtml(ach.summary)}</p>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[11px]">
+              <span class="text-sky-300/90 truncate max-w-full">${escapeHtml(ach.room)}</span>
+              ${!compact ? `<span class="text-slate-600">•</span><span class="text-slate-500">${escapeHtml(groupMode === "sector" ? catName : secName)}</span>` : ""}
+              ${done && ts ? `<span class="text-slate-600">•</span><span class="font-mono text-[10px] text-amber-400/90">${formatShortDate(ts)}</span>` : ""}
             </div>
           </div>
 
+          <!-- Botão circular 44x44px para marcar/desmarcar -->
           <button
             type="button"
-            onclick="event.stopPropagation(); toggleAchievement('${item.id}')"
-            aria-label="${isDone ? 'Desmarcar conquista' : 'Marcar como concluída'}"
-            class="w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer border ${
-              isDone
-                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
-                : 'bg-white/[0.04] text-slate-500 border-white/[0.12] hover:border-sky-400/50 hover:text-sky-300'
+            onclick="event.stopPropagation(); toggleAchievement('${ach.id}')"
+            aria-label="${done ? "Desmarcar conquista" : "Marcar conquista como concluída"}"
+            class="w-11 h-11 rounded-full shrink-0 flex items-center justify-center border transition cursor-pointer ${
+              done
+                ? "bg-amber-400/20 border-amber-400/60 text-amber-300"
+                : "bg-white/[0.03] border-white/[0.12] text-slate-500 hover:border-sky-400/50 hover:text-sky-300"
             }"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           </button>
@@ -1317,130 +1723,138 @@
 
     function renderAchievementsList() {
       const container = document.getElementById("achievements-container");
-      const emptyState = document.getElementById("empty-state");
-      if (!container || !emptyState) return;
-
-      const q = normalizeText(searchQuery.trim());
-
-      const filtered = ACHIEVEMENTS.filter(a => {
-        const isDone = Boolean(progress[a.id]?.earned);
-        if (statusFilter === "completed" && !isDone) return false;
-        if (statusFilter === "pending" && isDone) return false;
-
-        if (groupMode === "sector" && subFilter !== "all" && a.sector !== subFilter) return false;
-        if (groupMode === "category" && subFilter !== "all" && a.cat !== subFilter) return false;
-
-        if (q) {
-          const hay = normalizeText([
-            a.id,
-            `#${a.id.padStart(2, "0")}`,
-            a.pt,
-            a.en,
-            a.summary,
-            a.local,
-            a.cat,
-            SECTORS[a.sector]?.full || ""
-          ].join(" "));
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
+      const emptyEl = document.getElementById("empty-state");
+      const filtered = getFilteredAchievements();
 
       if (!filtered.length) {
         container.innerHTML = "";
-        emptyState.classList.remove("hidden");
+        emptyEl.classList.remove("hidden");
         return;
       }
-
-      emptyState.classList.add("hidden");
+      emptyEl.classList.add("hidden");
 
       if (groupMode === "flat") {
-        container.innerHTML = `<div class="space-y-2">${filtered.map(renderAchievementCard).join("")}</div>`;
+        container.innerHTML = `<div class="space-y-2.5">${filtered.map((a) => renderAchievementCard(a)).join("")}</div>`;
         return;
       }
 
-      const groups = [];
-      if (groupMode === "sector") {
-        const sectorOrder = ["shelter", "sector1", "sector2", "sector3", "sector4", "sector5", "sector6", "special", "multi"];
-        sectorOrder.forEach(secId => {
-          const items = filtered.filter(a => a.sector === secId);
-          if (items.length) {
-            groups.push({ title: SECTORS[secId].full, items });
-          }
-        });
-      } else {
-        CATEGORIES.forEach(cat => {
-          const items = filtered.filter(a => a.cat === cat);
-          if (items.length) {
-            groups.push({ title: cat, items });
-          }
-        });
-      }
+      const order = groupMode === "sector"
+        ? Object.keys(SECTORS)
+        : Object.keys(CATEGORIES);
 
-      container.innerHTML = groups.map(g => {
-        const doneInGroup = g.items.filter(i => progress[i.id]?.earned).length;
+      const html = order.map((key) => {
+        const items = filtered.filter((a) => (groupMode === "sector" ? a.sector : a.category) === key);
+        if (!items.length) return "";
+        const doneInGroup = items.filter((a) => isEarned(a.id)).length;
+        const title = groupMode === "sector" ? SECTORS[key].full : CATEGORIES[key].name;
+        const mapBtn = groupMode === "sector" && MAP_SECTOR_IDS.includes(key)
+          ? `<button type="button" onclick="openMapSector('${key}')" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 cursor-pointer">Ver mapa →</button>`
+          : "";
+
         return `
-          <div class="space-y-2">
-            <div class="flex items-center justify-between px-1">
-              <h2 class="text-xs font-mono uppercase tracking-wider text-slate-400">${g.title}</h2>
-              <span class="font-mono text-[11px] text-slate-500">${doneInGroup}/${g.items.length}</span>
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2 px-1">
+              <div class="flex items-center gap-2 min-w-0">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-slate-300 truncate">${escapeHtml(title)}</h2>
+                <span class="font-mono text-[11px] text-slate-500 shrink-0">${doneInGroup}/${items.length}</span>
+              </div>
+              ${mapBtn}
             </div>
-            <div class="space-y-2">
-              ${g.items.map(renderAchievementCard).join("")}
+            <div class="space-y-2.5">
+              ${items.map((a) => renderAchievementCard(a)).join("")}
             </div>
           </div>
         `;
       }).join("");
+
+      container.innerHTML = html;
+    }
+
+    function setGroupMode(mode) {
+      groupMode = mode;
+      subFilter = "all";
+      renderFilterPills();
+      renderAchievementsList();
+    }
+
+    function setStatusFilter(st) {
+      statusFilter = st;
+      renderFilterPills();
+      renderAchievementsList();
+    }
+
+    function setSubFilter(val) {
+      subFilter = val;
+      renderFilterPills();
+      renderAchievementsList();
+    }
+
+    function resetFilters() {
+      statusFilter = "all";
+      subFilter = "all";
+      searchQuery = "";
+      const input = document.getElementById("search-input");
+      if (input) input.value = "";
+      document.getElementById("btn-clear-search")?.classList.add("hidden");
+      renderFilterPills();
+      renderAchievementsList();
     }
 
     // =========================================================================
-    // 7. ABA 2: MAPAS (NOMES SEMPRE VISÍVEIS EM CIMA DO MAPA)
+    // 7. ABA MAPAS — NOMES SEMPRE EM CIMA DO MAPA + FOTO PELO NOME DO ARQUIVO
     // =========================================================================
     function renderSectorBlueprintSVG(sectorId) {
       const shapes = {
         shelter: `
-          <circle cx="200" cy="115" r="70" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.4)" stroke-width="1.5"/>
-          <rect x="180" y="185" width="40" height="55" rx="4" fill="rgba(245,158,11,0.07)" stroke="rgba(245,158,11,0.35)" stroke-width="1.5"/>
-          <rect x="120" y="240" width="160" height="32" rx="6" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.4)" stroke-width="1.5"/>
+          <circle cx="200" cy="110" r="62" fill="rgba(245,158,11,0.12)" stroke="#F59E0B" stroke-opacity="0.65" stroke-width="2" />
+          <circle cx="200" cy="110" r="24" fill="none" stroke="#F59E0B" stroke-opacity="0.4" stroke-dasharray="4 4" />
+          <rect x="184" y="172" width="32" height="46" fill="rgba(245,158,11,0.1)" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1.5" />
+          <rect x="128" y="218" width="144" height="36" rx="4" fill="rgba(245,158,11,0.12)" stroke="#F59E0B" stroke-opacity="0.6" stroke-width="1.8" />
         `,
         sector1: `
-          <circle cx="150" cy="85" r="52" fill="rgba(56,189,248,0.08)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>
-          <path d="M150 137 V195 H95 V235 H185 V205 H285 V235 H320 V155 H235 V95 H202" fill="rgba(56,189,248,0.06)" stroke="rgba(56,189,248,0.32)" stroke-width="1.5" stroke-linejoin="round"/>
+          <ellipse cx="145" cy="78" rx="68" ry="48" fill="rgba(56,189,248,0.08)" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.8" />
+          <rect x="58" y="158" width="90" height="72" rx="4" fill="rgba(56,189,248,0.07)" stroke="#38BDF8" stroke-opacity="0.45" />
+          <rect x="195" y="128" width="150" height="106" rx="4" fill="rgba(56,189,248,0.09)" stroke="#38BDF8" stroke-opacity="0.55" />
+          <path d="M148 188 L195 188 M213 78 L255 78 L255 128" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="2" fill="none" />
         `,
         sector2: `
-          <rect x="90" y="45" width="180" height="105" rx="8" fill="rgba(56,189,248,0.07)" stroke="rgba(56,189,248,0.32)" stroke-width="1.5"/>
-          <rect x="270" y="110" width="95" height="90" rx="8" fill="rgba(56,189,248,0.08)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>
-          <rect x="110" y="165" width="145" height="85" rx="8" fill="rgba(56,189,248,0.06)" stroke="rgba(56,189,248,0.3)" stroke-width="1.5"/>
+          <rect x="115" y="26" width="185" height="92" rx="6" fill="rgba(56,189,248,0.08)" stroke="#38BDF8" stroke-opacity="0.5" />
+          <rect x="128" y="148" width="120" height="92" rx="6" fill="rgba(56,189,248,0.09)" stroke="#38BDF8" stroke-opacity="0.5" />
+          <polygon points="278,108 368,98 378,195 278,184" fill="rgba(56,189,248,0.08)" stroke="#38BDF8" stroke-opacity="0.5" />
+          <rect x="44" y="138" width="60" height="92" rx="4" fill="rgba(56,189,248,0.06)" stroke="#38BDF8" stroke-opacity="0.4" />
         `,
         sector3: `
-          <circle cx="165" cy="78" r="38" fill="rgba(56,189,248,0.08)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>
-          <circle cx="285" cy="160" r="65" fill="rgba(56,189,248,0.07)" stroke="rgba(56,189,248,0.32)" stroke-width="1.5"/>
-          <circle cx="105" cy="225" r="42" fill="rgba(56,189,248,0.08)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>
-          <path d="M165 116 V155 H220 M165 155 H105 V183" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <circle cx="176" cy="64" r="36" fill="rgba(56,189,248,0.09)" stroke="#38BDF8" stroke-opacity="0.55" />
+          <rect x="92" y="120" width="76" height="62" rx="4" fill="rgba(56,189,248,0.07)" stroke="#38BDF8" stroke-opacity="0.45" />
+          <circle cx="72" cy="222" r="34" fill="rgba(56,189,248,0.08)" stroke="#38BDF8" stroke-opacity="0.55" />
+          <rect x="218" y="106" width="136" height="106" rx="12" fill="rgba(56,189,248,0.09)" stroke="#38BDF8" stroke-opacity="0.55" />
         `,
         sector4: `
-          <circle cx="135" cy="60" r="36" fill="rgba(56,189,248,0.06)" stroke="rgba(56,189,248,0.3)" stroke-width="1.5"/>
-          <path d="M80 185 L120 115 L235 68 L285 135 L230 190 L130 225 Z" fill="rgba(56,189,248,0.07)" stroke="rgba(56,189,248,0.32)" stroke-width="1.5" stroke-linejoin="round"/>
-          <circle cx="315" cy="225" r="42" fill="rgba(245,158,11,0.09)" stroke="rgba(245,158,11,0.45)" stroke-width="1.5"/>
-          <path d="M245 180 L282 205" stroke="rgba(245,158,11,0.4)" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <circle cx="148" cy="40" r="28" fill="rgba(56,189,248,0.07)" stroke="#38BDF8" stroke-opacity="0.45" />
+          <polygon points="168,58 272,48 310,148 218,164" fill="rgba(56,189,248,0.09)" stroke="#38BDF8" stroke-opacity="0.55" />
+          <rect x="74" y="88" width="94" height="66" rx="4" fill="rgba(56,189,248,0.08)" stroke="#38BDF8" stroke-opacity="0.5" />
+          <circle cx="332" cy="204" r="34" fill="rgba(245,158,11,0.1)" stroke="#F59E0B" stroke-opacity="0.65" />
         `,
         sector5: `
-          <rect x="95" y="70" width="210" height="145" rx="14" fill="rgba(56,189,248,0.07)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>
-          <circle cx="200" cy="142" r="42" fill="rgba(56,189,248,0.09)" stroke="rgba(56,189,248,0.45)" stroke-width="1.5"/>
+          <polygon points="200,42 325,112 290,224 110,224 75,112" fill="rgba(56,189,248,0.08)" stroke="#38BDF8" stroke-opacity="0.5" stroke-width="1.8" />
+          <circle cx="200" cy="138" r="36" fill="rgba(56,189,248,0.12)" stroke="#38BDF8" stroke-opacity="0.6" />
         `,
         sector6: `
-          <rect x="42" y="50" width="32" height="190" rx="6" fill="rgba(56,189,248,0.06)" stroke="rgba(56,189,248,0.28)" stroke-width="1.5"/>
-          <path d="M115 80 H240 V155 H145 V230 H95" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.25"/>
-          <rect x="285" y="65" width="44" height="115" rx="8" fill="rgba(56,189,248,0.08)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>
-          <circle cx="307" cy="222" r="44" fill="rgba(245,158,11,0.09)" stroke="rgba(245,158,11,0.45)" stroke-width="1.5"/>
+          <rect x="34" y="34" width="24" height="184" rx="4" fill="rgba(56,189,248,0.07)" stroke="#38BDF8" stroke-opacity="0.45" />
+          <rect x="120" y="42" width="120" height="72" rx="4" fill="rgba(56,189,248,0.08)" stroke="#38BDF8" stroke-opacity="0.5" />
+          <rect x="108" y="144" width="96" height="58" rx="4" fill="rgba(56,189,248,0.07)" stroke="#38BDF8" stroke-opacity="0.45" />
+          <circle cx="308" cy="212" r="44" fill="rgba(245,158,11,0.1)" stroke="#F59E0B" stroke-opacity="0.65" />
+          <rect x="284" y="68" width="52" height="98" rx="4" fill="rgba(56,189,248,0.09)" stroke="#38BDF8" stroke-opacity="0.55" />
         `,
         special: `
-          <polygon points="200,35 330,110 330,205 200,260 70,205 70,110" fill="rgba(56,189,248,0.07)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>
-          <circle cx="200" cy="148" r="46" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.4)" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <rect x="52" y="48" width="110" height="74" rx="8" fill="rgba(56,189,248,0.09)" stroke="#38BDF8" stroke-opacity="0.55" />
+          <rect x="224" y="96" width="126" height="82" rx="8" fill="rgba(245,158,11,0.1)" stroke="#F59E0B" stroke-opacity="0.6" />
+          <path d="M162 85 L224 132" stroke="#38BDF8" stroke-opacity="0.5" stroke-dasharray="5 4" stroke-width="2" />
         `
       };
+
       return `
-        <svg viewBox="0 0 400 285" class="w-full h-[270px] sm:h-[320px] block map-blueprint-bg" preserveAspectRatio="xMidYMid meet">
+        <svg viewBox="0 0 400 270" class="w-full h-[270px] sm:h-[320px] block map-blueprint-bg">
           ${shapes[sectorId] || shapes.shelter}
         </svg>
       `;
@@ -1449,36 +1863,29 @@
     function renderMapOverlayPins(sec) {
       if (!showMapLabels || !sec.pins || !sec.pins.length) return "";
       return `
-        <div class="absolute inset-0 pointer-events-none z-10">
-          ${sec.pins.map(pin => {
-            const doneCount = pin.achs.filter(id => progress[id]?.earned).length;
-            const allDone = pin.achs.length > 0 && doneCount === pin.achs.length;
+        <div class="absolute inset-0 z-20 pointer-events-none">
+          ${sec.pins.map((pin) => {
             const isActive = activeMapPinId === pin.id;
-            const dotColor = allDone ? "bg-emerald-400" : (doneCount > 0 ? "bg-amber-400" : "bg-sky-400");
-
-            const badges = pin.achs.map(id => {
-              const isDone = Boolean(progress[id]?.earned);
-              return `<span class="font-mono text-[9px] px-1 py-[1px] rounded ${
-                isDone
-                  ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40'
-                  : 'bg-white/[0.08] text-slate-300 border border-white/[0.1]'
-              }">#${id.padStart(2, "0")}</span>`;
+            const allDone = pin.achs.length > 0 && pin.achs.every((id) => isEarned(id));
+            const badges = pin.achs.map((id) => {
+              const done = isEarned(id);
+              return `<span class="font-mono text-[9px] px-1 py-0.5 rounded ${
+                done ? "bg-emerald-500/25 text-emerald-300" : "bg-white/10 text-slate-300"
+              }">#${pad2(id)}</span>`;
             }).join("");
 
             return `
               <button
                 type="button"
                 onclick="selectMapPin('${pin.id}')"
-                style="left: ${pin.x}%; top: ${pin.y}%;"
-                class="map-pin-pill ${isActive ? 'is-active' : ''} ${allDone ? 'is-all-done' : ''} pointer-events-auto absolute rounded-xl px-2 py-1.5 text-left max-w-[46%] sm:max-w-[200px] cursor-pointer"
+                style="left:${pin.x}%; top:${pin.y}%;"
+                class="map-pin-pill ${isActive ? "is-active" : ""} ${allDone ? "is-all-done" : ""} pointer-events-auto absolute rounded-xl px-2 py-1 text-left cursor-pointer max-w-[165px]"
               >
-                <div class="flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
-                  <span class="text-[11px] font-semibold text-white leading-tight truncate">${pin.label}</span>
+                <div class="flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0 ${allDone ? "bg-emerald-400" : isActive ? "bg-sky-400" : "bg-amber-400"}"></span>
+                  <span class="text-[10px] sm:text-[11px] font-semibold text-white leading-tight truncate">${escapeHtml(pin.label)}</span>
                 </div>
-                <div class="flex flex-wrap items-center gap-1 mt-1">
-                  ${badges}
-                </div>
+                <div class="flex flex-wrap gap-0.5 mt-1">${badges}</div>
               </button>
             `;
           }).join("")}
@@ -1494,11 +1901,8 @@
     function selectMapPin(pinId) {
       activeMapPinId = activeMapPinId === pinId ? null : pinId;
       renderMapsTab();
-      if (activeMapPinId) {
-        const listSec = document.getElementById("map-achievements-section");
-        if (listSec && window.innerWidth < 768) {
-          listSec.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
+      if (window.innerWidth < 768) {
+        document.getElementById("map-achievements-section")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
     }
 
@@ -1507,351 +1911,306 @@
       renderMapsTab();
     }
 
-    function renderMapsTab() {
-      const sec = SECTORS[activeMapSector];
-
-      // Chips horizontais
-      document.getElementById("map-chips").innerHTML = MAP_SECTOR_IDS.map(id => {
-        const active = id === activeMapSector;
-        return `
-          <button type="button" onclick="selectMapSector('${id}')" class="shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer border ${
-            active
-              ? "bg-sky-400/15 text-sky-300 border-sky-400/40"
-              : "bg-[#121722] text-slate-400 border-white/[0.08] hover:text-slate-200"
-          }">${SECTORS[id].name}</button>
-        `;
-      }).join("");
-
-      document.getElementById("map-title").textContent = sec.full;
-      document.getElementById("map-subtitle").textContent = sec.subtitle;
-
-      // Estado visual do botão "Nomes no mapa"
-      const toggleBtn = document.getElementById("btn-toggle-map-labels");
-      const toggleDot = document.getElementById("dot-map-labels");
-      toggleBtn.className = `px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
-        showMapLabels
-          ? "bg-sky-400/15 text-sky-300 border-sky-400/40"
-          : "bg-white/[0.05] text-slate-400 border-white/[0.08]"
-      }`;
-      toggleDot.className = `w-1.5 h-1.5 rounded-full ${showMapLabels ? "bg-sky-400" : "bg-slate-500"}`;
-
-      // Botão Ampliar (só quando há imagem real)
-      const zoomBtn = document.getElementById("btn-zoom-this-map");
-      const hasRealImg = Boolean(mapAssets[activeMapSector]);
-      zoomBtn.classList.toggle("hidden", !hasRealImg);
-      zoomBtn.onclick = hasRealImg ? () => openLightbox(mapAssets[activeMapSector], sec.full) : null;
-
-      // Moldura do Mapa (Imagem real OU Blueprint SVG) + Nomes SEMPRE sobrepostos
-      const frame = document.getElementById("map-frame");
-      const baseLayer = hasRealImg
-        ? `<img src="${mapAssets[activeMapSector]}" alt="${sec.full}" class="w-full min-h-[270px] max-h-[380px] object-contain bg-[#090C12] block" />`
-        : renderSectorBlueprintSVG(activeMapSector);
-
-      frame.innerHTML = baseLayer + renderMapOverlayPins(sec);
-
-      // Coletar conquistas do setor (ou do pino selecionado)
-      const activePin = sec.pins?.find(p => p.id === activeMapPinId) || null;
-      const banner = document.getElementById("map-pin-banner");
-      const heading = document.getElementById("map-list-heading");
-
-      let achIds = [];
-      if (activePin) {
-        achIds = activePin.achs;
-        banner.classList.remove("hidden");
-        document.getElementById("map-pin-banner-text").textContent = `Local selecionado: ${activePin.label}`;
-        heading.textContent = activePin.label;
-      } else {
-        banner.classList.add("hidden");
-        heading.textContent = "Conquistas neste setor";
-        const idSet = new Set();
-        (sec.pins || []).forEach(p => p.achs.forEach(id => idSet.add(id)));
-        ACHIEVEMENTS.filter(a => a.sector === activeMapSector).forEach(a => idSet.add(a.id));
-        achIds = Array.from(idSet);
-      }
-
-      const sectorAchs = achIds.map(id => ACHIEVEMENTS.find(a => a.id === id)).filter(Boolean);
-      document.getElementById("map-ach-count").textContent = `${sectorAchs.length} conquista(s)`;
-
-      const listEl = document.getElementById("map-achievements-list");
-      if (!sectorAchs.length) {
-        listEl.innerHTML = `<div class="surface-card rounded-xl p-4 text-xs text-slate-400 text-center">Nenhuma conquista vinculada a este local.</div>`;
-      } else {
-        listEl.innerHTML = sectorAchs.map(item => {
-          const isDone = Boolean(progress[item.id]?.earned);
-          return `
-            <div onclick="openSheet('${item.id}')" class="surface-card ${isDone ? 'is-done' : ''} rounded-xl p-3 flex items-center gap-3 cursor-pointer">
-              ${iconTag(item, "w-10 h-10")}
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="font-mono text-[10px] ${isDone ? 'text-emerald-400' : 'text-slate-500'}">#${item.id.padStart(2, "0")}</span>
-                  <span class="text-xs font-semibold text-white truncate">${item.pt}</span>
-                </div>
-                <p class="text-[11px] text-sky-400/90 truncate mt-0.5">📍 ${item.local}</p>
-              </div>
-              <span class="text-xs ${isDone ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${isDone ? '✓' : '›'}</span>
-            </div>
-          `;
-        }).join("");
-      }
-    }
-
     function selectMapSector(secId) {
       activeMapSector = secId;
       activeMapPinId = null;
       renderMapsTab();
     }
 
-    function goToMapForAchievement(id) {
-      const item = ACHIEVEMENTS.find(a => a.id === id);
-      if (!item) return;
-      closeSheet();
-      activeMapSector = MAP_SECTOR_IDS.includes(item.sector) ? item.sector : "shelter";
-      const sec = SECTORS[activeMapSector];
-      const matchingPin = sec?.pins?.find(p => p.achs.includes(id));
-      activeMapPinId = matchingPin ? matchingPin.id : null;
+    function openMapSector(secId, pinId = null) {
+      activeMapSector = MAP_SECTOR_IDS.includes(secId) ? secId : "shelter";
+      activeMapPinId = pinId;
+      closeDetail();
       switchTab("maps");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      renderMapsTab();
+    }
+
+    function renderMapsTab() {
+      const sec = SECTORS[activeMapSector] || SECTORS.shelter;
+      const mapInfo = getActiveMapSource(activeMapSector);
+
+      // Chips dos 8 mapas
+      document.getElementById("map-chips").innerHTML = MAP_SECTOR_IDS.map((id) => {
+        const s = SECTORS[id];
+        const active = id === activeMapSector;
+        const hasPhoto = !!getActiveMapSource(id).src;
+        return `
+          <button
+            type="button"
+            onclick="selectMapSector('${id}')"
+            class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
+              active
+                ? "bg-sky-400/15 text-sky-300 border-sky-400/40"
+                : "bg-[#121722] text-slate-400 border-white/[0.08] hover:text-slate-200"
+            }"
+          >
+            <span class="w-1.5 h-1.5 rounded-full ${hasPhoto ? "bg-emerald-400" : "bg-slate-600"}"></span>
+            <span>${escapeHtml(s.name)}</span>
+          </button>
+        `;
+      }).join("");
+
+      document.getElementById("map-title").textContent = sec.full;
+      document.getElementById("map-subtitle").textContent = sec.subtitle;
+
+      // Botão Nomes no mapa
+      const toggleBtn = document.getElementById("btn-toggle-map-labels");
+      const dot = document.getElementById("dot-map-labels");
+      toggleBtn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1.5 " + (
+        showMapLabels
+          ? "bg-sky-400/15 text-sky-300 border-sky-400/35"
+          : "bg-white/[0.04] text-slate-400 border-white/[0.08]"
+      );
+      dot.className = "w-1.5 h-1.5 rounded-full " + (showMapLabels ? "bg-sky-400" : "bg-slate-500");
+
+      // Botão Ampliar
+      const zoomBtn = document.getElementById("btn-zoom-this-map");
+      if (mapInfo.src) {
+        zoomBtn.classList.remove("hidden");
+        zoomBtn.onclick = () => openLightbox(mapInfo.src, sec.full);
+      } else {
+        zoomBtn.classList.add("hidden");
+      }
+
+      // Moldura do Mapa + Nomes SEMPRE sobrepostos
+      const frame = document.getElementById("map-frame");
+      const baseLayer = mapInfo.src
+        ? `<img src="${mapInfo.src}" alt="${escapeHtml(sec.full)}" class="w-full min-h-[270px] max-h-[400px] object-contain bg-[#090C12] block" />`
+        : renderSectorBlueprintSVG(activeMapSector);
+
+      frame.innerHTML = baseLayer + renderMapOverlayPins(sec);
+
+      // Barra de status do nome do arquivo do mapa
+      const fileLabel = document.getElementById("map-file-label");
+      const fileBadge = document.getElementById("map-file-badge");
+      if (mapInfo.sourceType === "auto") {
+        fileLabel.textContent = `Arquivo carregado: ${mapInfo.fileLabel}`;
+        fileBadge.textContent = "Auto pelo nome";
+        fileBadge.className = "shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      } else if (mapInfo.sourceType === "upload") {
+        fileLabel.textContent = `Imagem salva: ${mapInfo.fileLabel}`;
+        fileBadge.textContent = "Salvo local";
+        fileBadge.className = "shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30";
+      } else {
+        fileLabel.textContent = `Esperado: ${sec.defaultFile}`;
+        fileBadge.textContent = "Esquema";
+        fileBadge.className = "shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-400 border border-white/[0.08]";
+      }
+
+      // Conquistas exibidas ao lado/abaixo do mapa
+      const pinObj = activeMapPinId ? sec.pins.find((p) => p.id === activeMapPinId) : null;
+      const banner = document.getElementById("map-pin-banner");
+      let listAchs = [];
+
+      if (pinObj) {
+        banner.classList.remove("hidden");
+        document.getElementById("map-pin-banner-text").textContent = `Local: ${pinObj.label}`;
+        document.getElementById("map-list-heading").textContent = pinObj.label;
+        listAchs = pinObj.achs.map((id) => ACHIEVEMENTS.find((a) => a.id === id)).filter(Boolean);
+      } else {
+        banner.classList.add("hidden");
+        document.getElementById("map-list-heading").textContent = `Conquistas em ${sec.name}`;
+        const pinAchIds = new Set((sec.pins || []).flatMap((p) => p.achs));
+        listAchs = ACHIEVEMENTS.filter((a) => a.mapSector === activeMapSector || a.sector === activeMapSector || pinAchIds.has(a.id));
+      }
+
+      document.getElementById("map-ach-count").textContent = `${listAchs.filter((a) => isEarned(a.id)).length}/${listAchs.length}`;
+      document.getElementById("map-achievements-list").innerHTML = listAchs.length
+        ? listAchs.map((a) => renderAchievementCard(a, true)).join("")
+        : `<div class="surface-card rounded-xl p-4 text-xs text-slate-400 text-center">Nenhuma conquista vinculada a este ponto.</div>`;
     }
 
     // =========================================================================
-    // 8. BOTTOM SHEET / MODAL DE DETALHES
+    // 8. BOTTOM SHEET / MODAL DE DETALHES + DATA E HORA PERSONALIZÁVEL
     // =========================================================================
-    function openSheet(id) {
-      const item = ACHIEVEMENTS.find(a => a.id === id);
-      if (!item) return;
-      activeSheetId = id;
-
-      const entry = progress[id] || { earned: false, earned_time: 0 };
-      const isDone = Boolean(entry.earned);
-      const dtVal = unixToDatetimeLocal(entry.earned_time);
-
-      document.getElementById("detail-content").innerHTML = `
-        <!-- Cabeçalho -->
-        <div class="flex items-start gap-3.5">
-          ${iconTag(item, "w-16 h-16")}
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2">
-              <span class="font-mono text-[11px] text-sky-400">#${item.id.padStart(2, "0")}</span>
-              <span class="text-[11px] text-slate-400">${item.cat}</span>
-            </div>
-            <h2 class="text-lg font-bold text-white leading-snug mt-0.5">${item.pt}</h2>
-            <p class="font-mono text-xs text-slate-400">${item.en}</p>
-          </div>
-          <button type="button" onclick="closeSheet()" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-400 hover:text-white shrink-0 cursor-pointer" aria-label="Fechar">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-
-        <p class="text-sm text-slate-300 leading-relaxed">${item.summary}</p>
-
-        <!-- Onde conseguir -->
-        <div class="rounded-xl bg-[#090C12] border border-white/[0.08] p-3.5 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-500">Onde conseguir</div>
-            <div class="text-xs font-medium text-sky-300 mt-0.5 leading-snug">${item.local}</div>
-          </div>
-          <button type="button" onclick="goToMapForAchievement('${item.id}')" class="shrink-0 px-3 py-2 rounded-lg bg-sky-400/15 text-sky-300 border border-sky-400/30 text-xs font-semibold cursor-pointer">
-            Ver no Mapa
-          </button>
-        </div>
-
-        <!-- Manual passo a passo -->
-        <div class="space-y-2">
-          <div class="text-[11px] font-mono uppercase tracking-wider text-slate-500">Manual passo a passo</div>
-          <ol class="space-y-2">
-            ${item.steps.map((step, i) => `
-              <li class="flex items-start gap-2.5 text-sm text-slate-200 leading-relaxed">
-                <span class="font-mono text-xs text-sky-400 font-semibold mt-0.5">${i + 1}.</span>
-                <span>${step}</span>
-              </li>
-            `).join("")}
-          </ol>
-        </div>
-
-        <!-- Mídia de apoio (quando houver) -->
-        ${(item.refImg || item.video) ? `
-          <div class="space-y-2.5 pt-1">
-            ${item.refImg ? `
-              <div class="rounded-xl overflow-hidden border border-white/[0.08] bg-[#090C12]">
-                <img
-                  src="${item.refImg}"
-                  alt="${item.refLabel || item.pt}"
-                  onclick="openLightbox('${item.refImg}', '${(item.refLabel || item.pt).replace(/'/g, "\\'")}')"
-                  class="w-full max-h-48 object-cover cursor-zoom-in block"
-                  loading="lazy"
-                />
-                <div class="px-3 py-2 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>${item.refLabel || 'Referência'}</span>
-                  <span>Toque para ampliar</span>
-                </div>
-              </div>
-            ` : ''}
-            ${item.video ? `
-              <a href="${item.video}" target="_blank" rel="noopener noreferrer" class="w-full h-11 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition">
-                <svg class="w-4 h-4 text-rose-400" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-                Assistir Vídeo Guia (YouTube)
-              </a>
-            ` : ''}
-          </div>
-        ` : ''}
-
-        <!-- Status & Horário (Hydra / GSE) -->
-        <div class="rounded-xl bg-[#090C12] border border-white/[0.08] p-3.5 space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="text-xs font-semibold ${isDone ? 'text-amber-400' : 'text-slate-300'}">
-                ${isDone ? 'Concluída' : 'Pendente'}
-              </div>
-              <div class="font-mono text-[11px] text-slate-500">
-                earned_time: <span id="sheet-unix">${entry.earned_time || 0}</span>
-              </div>
-            </div>
-            <button type="button" onclick="toggleAchievement('${item.id}', true)" class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-              isDone ? 'bg-white/[0.08] text-slate-200' : 'bg-amber-500 text-slate-950'
-            }">
-              ${isDone ? 'Desmarcar' : 'Marcar Concluída'}
-            </button>
-          </div>
-
-          <div class="pt-2.5 border-t border-white/[0.06] space-y-2">
-            <label for="sheet-dt" class="block text-[11px] text-slate-400">Ajustar data e hora manualmente:</label>
-            <input id="sheet-dt" type="datetime-local" value="${dtVal}" class="w-full h-11 rounded-xl bg-[#121722] border border-white/[0.1] px-3 text-white font-mono focus:border-sky-400/60 outline-none" />
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="setSheetNow()" class="h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-sky-300 text-xs font-semibold cursor-pointer">Agora</button>
-              <button type="button" onclick="saveSheetTime('${item.id}')" class="h-10 rounded-xl bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer">Salvar horário</button>
-            </div>
-          </div>
-        </div>
-      `;
+    function openDetail(id) {
+      const ach = ACHIEVEMENTS.find((a) => a.id === id);
+      if (!ach) return;
+      currentDetailId = id;
+      renderDetailContent(ach);
 
       const sheet = document.getElementById("detail-sheet");
       sheet.classList.remove("hidden");
       requestAnimationFrame(() => sheet.classList.remove("sheet-hidden"));
-
-      const dtInput = document.getElementById("sheet-dt");
-      dtInput.addEventListener("input", () => {
-        document.getElementById("sheet-unix").textContent = datetimeLocalToUnix(dtInput.value);
-      });
+      document.body.style.overflow = "hidden";
     }
 
-    function closeSheet() {
+    function closeDetail() {
       const sheet = document.getElementById("detail-sheet");
+      if (sheet.classList.contains("hidden")) return;
       sheet.classList.add("sheet-hidden");
-      activeSheetId = null;
+      document.body.style.overflow = "";
       setTimeout(() => {
-        if (!activeSheetId) sheet.classList.add("hidden");
+        if (sheet.classList.contains("sheet-hidden")) sheet.classList.add("hidden");
       }, 280);
     }
 
-    function setSheetNow() {
-      const now = Math.floor(Date.now() / 1000);
-      const input = document.getElementById("sheet-dt");
-      if (input) input.value = unixToDatetimeLocal(now);
-      const unixEl = document.getElementById("sheet-unix");
-      if (unixEl) unixEl.textContent = now;
+    function renderDetailContent(ach) {
+      const done = isEarned(ach.id);
+      const ts = getEarnedTime(ach.id) || Math.floor(Date.now() / 1000);
+      const dtVal = unixToDatetimeLocal(ts);
+
+      const manualHtml = ach.manual.map((step, i) => `
+        <li class="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+          <span class="w-5 h-5 rounded-full bg-sky-400/15 border border-sky-400/30 text-sky-300 font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+          <span>${escapeHtml(step)}</span>
+        </li>
+      `).join("");
+
+      document.getElementById("detail-content").innerHTML = `
+        <!-- Cabeçalho -->
+        <div class="flex items-start gap-3">
+          ${iconTag(ach, "w-16 h-16")}
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-white/[0.06] text-slate-300">#${pad2(ach.id)}</span>
+              <span class="text-[11px] text-slate-400 truncate">${escapeHtml(CATEGORIES[ach.category]?.name || "")}</span>
+            </div>
+            <h2 class="text-base font-bold text-white leading-snug mt-1">${escapeHtml(ach.pt)}</h2>
+            <p class="text-xs font-mono text-slate-400">${escapeHtml(ach.en)}</p>
+          </div>
+          <button type="button" onclick="closeDetail()" class="w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-300 shrink-0 cursor-pointer" aria-label="Fechar">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <!-- Resumo + Botão Ver no Mapa -->
+        <div class="rounded-xl bg-[#090C12] border border-white/[0.08] p-3.5 space-y-2.5">
+          <p class="text-xs text-slate-200 leading-relaxed">${escapeHtml(ach.summary)}</p>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+            <div class="min-w-0">
+              <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-500">Local no Mapa</span>
+              <span class="text-xs font-medium text-sky-300 truncate block">${escapeHtml(ach.room)}</span>
+            </div>
+            <button type="button" onclick="openMapSector('${ach.mapSector}', '${ach.pinId || ""}')" class="shrink-0 px-3 py-1.5 rounded-lg bg-sky-400/15 hover:bg-sky-400/20 text-sky-300 border border-sky-400/30 text-xs font-semibold cursor-pointer">
+              Ver no Mapa
+            </button>
+          </div>
+        </div>
+
+        <!-- Controle de Conclusão + Data/Hora -->
+        <div class="rounded-xl bg-[#090C12] border ${done ? "border-amber-400/35" : "border-white/[0.08]"} p-3.5 space-y-3">
+          <button
+            type="button"
+            onclick="toggleAchievement('${ach.id}', true)"
+            class="w-full h-11 rounded-xl font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2 ${
+              done
+                ? "bg-amber-500 hover:bg-amber-400 text-slate-950"
+                : "bg-white/[0.07] hover:bg-white/[0.12] text-white border border-white/[0.1]"
+            }"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+            <span>${done ? "Conquista Concluída (tocar para desmarcar)" : "Marcar como Concluída (pegar hora atual)"}</span>
+          </button>
+
+          ${done ? `
+            <div class="space-y-1.5 pt-1">
+              <div class="flex items-center justify-between">
+                <label for="detail-datetime" class="text-[11px] text-slate-400">Data e hora do desbloqueio</label>
+                <button type="button" onclick="setAchievementNow('${ach.id}')" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 cursor-pointer">Usar agora</button>
+              </div>
+              <input
+                id="detail-datetime"
+                type="datetime-local"
+                value="${dtVal}"
+                onchange="updateAchievementTime('${ach.id}', this.value)"
+                class="w-full h-10 px-3 rounded-xl bg-[#121722] border border-white/[0.1] text-slate-100 font-mono text-xs focus:border-amber-400/60 focus:outline-none"
+              />
+              <p class="font-mono text-[10px] text-slate-500">earned_time (Hydra/GSE): <span id="detail-unix" class="text-amber-400">${ts}</span></p>
+            </div>
+          ` : ""}
+        </div>
+
+        <!-- Manual Passo a Passo -->
+        <div class="space-y-2">
+          <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400">Como Conseguir</h3>
+          <ol class="space-y-2">${manualHtml}</ol>
+        </div>
+
+        <!-- Foto de referência / Vídeo guia -->
+        ${ach.refImg ? `
+          <div class="space-y-1.5">
+            <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400">Referência Visual</h3>
+            <button type="button" onclick="openLightbox('${ach.refImg}', '${escapeHtml(ach.refCaption || ach.pt)}')" class="w-full rounded-xl overflow-hidden border border-white/[0.08] bg-[#090C12] block text-left cursor-pointer">
+              <img src="${ach.refImg}" alt="${escapeHtml(ach.refCaption || ach.pt)}" class="w-full max-h-48 object-cover" onerror="this.parentElement.remove()" />
+              <div class="px-3 py-2 text-[11px] text-slate-300 flex items-center justify-between">
+                <span>${escapeHtml(ach.refCaption || ach.pt)}</span>
+                <span class="text-sky-400">Ampliar</span>
+              </div>
+            </button>
+          </div>
+        ` : ""}
+
+        ${ach.video ? `
+          <a href="${ach.video}" target="_blank" rel="noopener noreferrer" class="w-full h-10 rounded-xl bg-rose-500/15 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+            Assistir Vídeo Guia no YouTube
+          </a>
+        ` : ""}
+      `;
     }
 
-    function saveSheetTime(id) {
-      const input = document.getElementById("sheet-dt");
-      if (!input || !input.value) return;
-      const unix = datetimeLocalToUnix(input.value);
-      progress[id] = { earned: true, earned_time: unix };
-      saveProgress();
-      refreshAll();
-      openSheet(id);
-      showToast(`Horário salvo: ${formatUnixBR(unix)}`);
-    }
-
-    function toggleAchievement(id, refreshSheet = false) {
-      const item = ACHIEVEMENTS.find(a => a.id === id);
-      const isDone = Boolean(progress[id]?.earned);
-
-      if (isDone) {
-        progress[id] = { earned: false, earned_time: 0 };
-        showToast(`${item.pt} desmarcada`, "info");
+    function toggleAchievement(id, fromModal = false) {
+      const nowEarned = !isEarned(id);
+      if (nowEarned) {
+        progress[id] = { earned: true, earned_time: Math.floor(Date.now() / 1000) };
+        showToast(`#${pad2(id)} marcada como concluída!`, "success");
       } else {
-        const now = Math.floor(Date.now() / 1000);
-        progress[id] = { earned: true, earned_time: now };
-        showToast(`${item.pt} concluída!`, "success");
+        progress[id] = { earned: false, earned_time: 0 };
+        showToast(`#${pad2(id)} marcada como pendente.`, "info");
       }
-
       saveProgress();
       refreshAll();
-      if (refreshSheet && activeSheetId === id) openSheet(id);
+      if (fromModal && currentDetailId === id) {
+        const ach = ACHIEVEMENTS.find((a) => a.id === id);
+        if (ach) renderDetailContent(ach);
+      }
     }
 
-    function openLightbox(src, caption) {
-      document.getElementById("lightbox-img").src = src;
-      document.getElementById("lightbox-caption").textContent = caption || "";
-      document.getElementById("lightbox").classList.remove("hidden");
+    function updateAchievementTime(id, val) {
+      const ts = datetimeLocalToUnix(val);
+      progress[id] = { earned: true, earned_time: ts };
+      saveProgress();
+      const unixEl = document.getElementById("detail-unix");
+      if (unixEl) unixEl.textContent = ts;
+      refreshAll();
+      showToast("Data e hora atualizadas!", "success");
     }
 
-    function closeLightbox() {
-      document.getElementById("lightbox").classList.add("hidden");
+    function setAchievementNow(id) {
+      const nowTs = Math.floor(Date.now() / 1000);
+      progress[id] = { earned: true, earned_time: nowTs };
+      saveProgress();
+      const ach = ACHIEVEMENTS.find((a) => a.id === id);
+      if (ach) renderDetailContent(ach);
+      refreshAll();
+      showToast("Horário ajustado para agora.", "success");
     }
 
     // =========================================================================
-    // 9. SINCRONIZAÇÃO (IMPORTAR / EXPORTAR / IMAGENS)
+    // 9. SINCRONIZAÇÃO (HYDRA / GSE SAVES, ZIP, FOTOS & MAPAS PELO NOME)
     // =========================================================================
     function buildExportJson() {
       const out = {};
-      ACHIEVEMENTS.forEach(a => {
-        const e = progress[a.id];
-        out[a.id] = {
-          earned: Boolean(e?.earned),
-          earned_time: e?.earned ? (parseInt(e.earned_time, 10) || Math.floor(Date.now() / 1000)) : 0
-        };
+      ACHIEVEMENTS.forEach((a) => {
+        const entry = progress[a.id];
+        if (entry && entry.earned) {
+          out[a.id] = {
+            earned: true,
+            earned_time: Number(entry.earned_time) || Math.floor(Date.now() / 1000)
+          };
+        } else {
+          out[a.id] = {
+            earned: false,
+            earned_time: 0
+          };
+        }
       });
       return JSON.stringify(out, null, 2);
     }
 
-    async function handleImportProgress(file) {
-      if (!file) return;
-      try {
-        let text = "";
-        if (file.name.toLowerCase().endsWith(".zip")) {
-          const zip = await JSZip.loadAsync(file);
-          let entry = null;
-          zip.forEach((path, obj) => {
-            if (!obj.dir && path.toLowerCase().endsWith("achievements.json")) entry = obj;
-          });
-          if (!entry) return showToast("achievements.json não encontrado no .zip", "error");
-          text = await entry.async("string");
-        } else {
-          text = await file.text();
-        }
-
-        const parsed = JSON.parse(text);
-        if (Array.isArray(parsed)) {
-          return showToast("Use 3357650.zip ou GSE Saves achievements.json", "error");
-        }
-
-        let count = 0;
-        ACHIEVEMENTS.forEach(a => {
-          const obj = parsed[a.id];
-          if (obj && typeof obj === "object") {
-            const earned = Boolean(obj.earned);
-            progress[a.id] = {
-              earned,
-              earned_time: earned ? (parseInt(obj.earned_time, 10) || Math.floor(Date.now() / 1000)) : 0
-            };
-            if (earned) count++;
-          } else {
-            progress[a.id] = { earned: false, earned_time: 0 };
-          }
-        });
-
-        saveProgress();
-        refreshAll();
-        showToast(`${count} conquista(s) importada(s)!`, "success");
-      } catch (err) {
-        console.error(err);
-        showToast("Erro ao ler o arquivo.", "error");
-      }
-    }
-
     function downloadJson() {
-      const blob = new Blob([buildExportJson()], { type: "application/json;charset=utf-8" });
+      const blob = new Blob([buildExportJson()], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -1863,146 +2222,295 @@
       showToast("achievements.json baixado!", "success");
     }
 
+    function updateSyncTab() {
+      const preview = document.getElementById("sync-json-preview");
+      if (preview) preview.textContent = buildExportJson();
+
+      const photoCount = Object.keys(photoAssets).length;
+      const loadedMapCount = MAP_SECTOR_IDS.filter((id) => !!getActiveMapSource(id).src).length;
+      document.getElementById("sync-photos-count").textContent = `Fotos: ${photoCount}/35`;
+      document.getElementById("sync-maps-count").textContent = `Mapas: ${loadedMapCount}/${MAP_SECTOR_IDS.length}`;
+
+      const listEl = document.getElementById("sync-map-names-list");
+      if (listEl) {
+        listEl.innerHTML = MAP_SECTOR_IDS.map((id) => {
+          const sec = SECTORS[id];
+          const info = getActiveMapSource(id);
+          const badge = info.sourceType === "auto"
+            ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Auto</span>`
+            : info.sourceType === "upload"
+              ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">Salvo</span>`
+              : `<span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-500">Esquema</span>`;
+
+          return `
+            <div class="flex items-center justify-between gap-2 text-[11px] py-1 border-b border-white/[0.04] last:border-0">
+              <div class="min-w-0">
+                <span class="text-slate-200 font-medium">${escapeHtml(sec.name)}:</span>
+                <code class="font-mono text-slate-400 ml-1">${escapeHtml(info.sourceType === "blueprint" ? sec.defaultFile : info.fileLabel)}</code>
+              </div>
+              <div class="shrink-0">${badge}</div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function applyImportedProgressJson(text) {
+      const data = JSON.parse(text);
+      if (Array.isArray(data)) {
+        showToast("Esse arquivo é o catálogo (steam_settings), não o progresso (GSE Saves).", "error");
+        return;
+      }
+      let importedDone = 0;
+      const next = {};
+      ACHIEVEMENTS.forEach((a) => {
+        const item = data[a.id];
+        if (item && item.earned) {
+          next[a.id] = { earned: true, earned_time: Number(item.earned_time) || Math.floor(Date.now() / 1000) };
+          importedDone++;
+        } else {
+          next[a.id] = { earned: false, earned_time: 0 };
+        }
+      });
+      progress = next;
+      saveProgress();
+      refreshAll();
+      showToast(`Progresso importado: ${importedDone} conquista(s) concluída(s)!`, "success");
+    }
+
+    async function handleImportProgress(file) {
+      if (!file) return;
+      try {
+        if (/\.zip$/i.test(file.name)) {
+          const zip = await JSZip.loadAsync(file);
+          let foundJson = null;
+          zip.forEach((relPath, entry) => {
+            if (!entry.dir && /(^|\/)achievements\.json$/i.test(relPath)) {
+              foundJson = entry;
+            }
+          });
+          if (!foundJson) {
+            showToast("Nenhum achievements.json encontrado dentro do .zip.", "error");
+            return;
+          }
+          const txt = await foundJson.async("string");
+          applyImportedProgressJson(txt);
+        } else {
+          const txt = await file.text();
+          applyImportedProgressJson(txt);
+        }
+      } catch (err) {
+        showToast("Erro ao ler o arquivo. Verifique se o JSON/ZIP é válido.", "error");
+      }
+    }
+
     async function handlePhotosUpload(fileList) {
       if (!fileList || !fileList.length) return;
-      const valid = new Set(ACHIEVEMENTS.map(a => a.id));
       let count = 0;
       for (const file of Array.from(fileList)) {
-        const m = file.name.match(/^(\d+)\.(jpg|jpeg|png|webp)$/i);
+        if (!(/\.(jpe?g|png|webp|gif|avif)$/i.test(file.name))) continue;
+        if (/gray/i.test(file.name)) continue;
+        const m = file.name.match(/(?:^|[^0-9])([1-9]|[12][0-9]|3[0-5])(?:\.[^.]+)$/);
         if (!m) continue;
-        const id = String(parseInt(m[1], 10));
-        if (!valid.has(id)) continue;
+        const id = String(Number(m[1]));
         const dataUrl = await fileToDataURL(file);
-        localPhotos[id] = dataUrl;
+        photoAssets[id] = dataUrl;
         await idbPut("photos", id, dataUrl);
         count++;
       }
       if (count) {
         refreshAll();
-        showToast(`${count} foto(s) salva(s) offline!`, "success");
+        showToast(`${count} foto(s) de conquistas carregada(s)!`, "success");
       } else {
-        showToast("Nenhuma foto 1.jpg–35.jpg encontrada.", "error");
+        showToast("Nenhuma foto numerada (1.jpg a 35.jpg) encontrada.", "error");
       }
     }
 
+    // Identifica automaticamente o setor pelo nome do arquivo da imagem
     function detectSector(name) {
-      const n = name.toLowerCase();
-      if (n.includes("shelter") || n.includes("abrigo")) return "shelter";
-      if (n.includes("setor 1") || n.includes("sector 1") || n.includes("solar")) return "sector1";
-      if (n.includes("setor 2") || n.includes("sector 2") || n.includes("mass")) return "sector2";
-      if (n.includes("setor 3") || n.includes("sector 3") || n.includes("terra")) return "sector3";
-      if (n.includes("setor 4") || n.includes("sector 4") || n.includes("lunum")) return "sector4";
-      if (n.includes("setor 5") || n.includes("sector 5") || n.includes("experimental")) return "sector5";
-      if (n.includes("setor 6") || n.includes("sector 6") || n.includes("central")) return "sector6";
-      if (n.includes("especial") || n.includes("special") || n.includes("sinal")) return "special";
+      const cleanName = String(name || "").split(/[\\/]/).pop();
+      const n = normalizeText(cleanName).replace(/[_-]+/g, " ");
+      const base = n.replace(/\.[^.]+$/, "").trim();
+
+      if (n.includes("shelter") || n.includes("abrigo") || base === "0") return "shelter";
+      if (/(setor|sector)\s*1\b/.test(n) || n.includes("solar") || n.includes("powerplant") || n.includes("concurso") || base === "1" || base === "s1") return "sector1";
+      if (/(setor|sector)\s*2\b/.test(n) || n.includes("mass") || n.includes("production") || n.includes("array") || n.includes("reciclagem") || base === "2" || base === "s2") return "sector2";
+      if (/(setor|sector)\s*3\b/.test(n) || n.includes("terra") || n.includes("domo") || n.includes("dome") || n.includes("terrario") || base === "3" || base === "s3") return "sector3";
+      if (/(setor|sector)\s*4\b/.test(n) || n.includes("lunum") || n.includes("mine") || n.includes("mina") || n.includes("nexus") || base === "4" || base === "s4") return "sector4";
+      if (/(setor|sector)\s*5\b/.test(n) || n.includes("experimental") || n.includes("pragmatics") || base === "5" || base === "s5") return "sector5";
+      if (/(setor|sector)\s*6\b/.test(n) || n.includes("central") || n.includes("port") || n.includes("porto") || n.includes("orbital") || base === "6" || base === "s6") return "sector6";
+      if (n.includes("especial") || n.includes("special") || n.includes("sinal") || n.includes("unknown")) return "special";
       return null;
     }
 
     async function handleMultiMaps(fileList) {
       if (!fileList || !fileList.length) return;
       let count = 0;
+      let ignored = 0;
+
       for (const file of Array.from(fileList)) {
+        // Permite também enviar um .zip contendo fotos dos mapas
+        if (/\.zip$/i.test(file.name)) {
+          try {
+            const zip = await JSZip.loadAsync(file);
+            const entries = [];
+            zip.forEach((relPath, entry) => {
+              if (!entry.dir && /\.(jpe?g|png|webp|gif|avif)$/i.test(relPath)) {
+                entries.push({ relPath, entry });
+              }
+            });
+            for (const { relPath, entry } of entries) {
+              const secId = detectSector(relPath);
+              if (!secId) {
+                ignored++;
+                continue;
+              }
+              const blob = await entry.async("blob");
+              const dataUrl = await fileToDataURL(blob);
+              const shortName = relPath.split("/").pop();
+              mapAssets[secId] = dataUrl;
+              mapUploadNames[secId] = shortName;
+              await idbPut("maps", secId, dataUrl);
+              await idbPut("meta", `mapname_${secId}`, shortName);
+              count++;
+            }
+          } catch (e) {}
+          continue;
+        }
+
+        const isImg = (file.type && file.type.startsWith("image/")) || /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name);
+        if (!isImg) continue;
+
         const secId = detectSector(file.name);
-        if (!secId) continue;
+        if (!secId) {
+          ignored++;
+          continue;
+        }
         const dataUrl = await fileToDataURL(file);
         mapAssets[secId] = dataUrl;
+        mapUploadNames[secId] = file.name;
         await idbPut("maps", secId, dataUrl);
+        await idbPut("meta", `mapname_${secId}`, file.name);
         count++;
       }
+
       if (count) {
         refreshAll();
-        showToast(`${count} mapa(s) salvo(s)!`, "success");
+        showToast(
+          ignored > 0
+            ? `${count} mapa(s) identificado(s) pelo nome (${ignored} ignorado(s)).`
+            : `${count} mapa(s) carregado(s) pelo nome!`,
+          "success"
+        );
       } else {
-        showToast("Nomeie os arquivos com Setor 1..6 ou The Shelter.", "error");
+        showToast("Nenhuma imagem reconhecida (ex.: The Shelter.png, Setor 1 Solar Powerplant.jpg).", "error");
       }
     }
 
     async function handleSingleMap(file) {
       if (!file) return;
+      const detected = detectSector(file.name);
+      const targetSector = detected || activeMapSector;
       const dataUrl = await fileToDataURL(file);
-      mapAssets[activeMapSector] = dataUrl;
-      await idbPut("maps", activeMapSector, dataUrl);
+      mapAssets[targetSector] = dataUrl;
+      mapUploadNames[targetSector] = file.name;
+      await idbPut("maps", targetSector, dataUrl);
+      await idbPut("meta", `mapname_${targetSector}`, file.name);
+      activeMapSector = targetSector;
       refreshAll();
-      showToast(`Mapa ${SECTORS[activeMapSector].name} salvo!`, "success");
+      showToast(`Mapa de ${SECTORS[targetSector].name} salvo (${file.name})!`, "success");
     }
 
     async function clearCachedImages() {
-      localPhotos = {};
+      photoAssets = {};
       mapAssets = {};
-      await idbClear("photos");
-      await idbClear("maps");
+      mapUploadNames = {};
+      await idbClearAll();
+      await probeAllMapsByNames(false);
       refreshAll();
-      showToast("Cache de imagens limpo.", "info");
+      showToast("Cache local de imagens limpo.", "info");
     }
 
     function resetDefaultProgress() {
-      progress = getDefaultProgress();
+      progress = JSON.parse(JSON.stringify(DEFAULT_PROGRESS));
       saveProgress();
       refreshAll();
-      showToast("Padrão restaurado (#01 e #18).", "info");
+      showToast("Progresso restaurado para o padrão (#01 e #18).", "info");
     }
 
     // =========================================================================
-    // 10. NAVEGAÇÃO & INICIALIZAÇÃO
+    // 10. NAVEGAÇÃO, LIGHTBOX E INICIALIZAÇÃO
     // =========================================================================
     function switchTab(tab) {
       activeTab = tab;
-      document.getElementById("tab-achievements").classList.toggle("hidden", tab !== "achievements");
-      document.getElementById("tab-maps").classList.toggle("hidden", tab !== "maps");
-      document.getElementById("tab-sync").classList.toggle("hidden", tab !== "sync");
-
-      document.querySelectorAll(".desktop-tab").forEach(btn => {
-        const active = btn.dataset.tab === tab;
-        btn.className = `desktop-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-          active ? "bg-white/[0.1] text-white" : "text-slate-400 hover:text-slate-200"
-        }`;
+      ["achievements", "maps", "sync"].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
       });
 
-      document.querySelectorAll(".mobile-tab").forEach(btn => {
+      document.querySelectorAll(".desktop-tab").forEach((btn) => {
         const active = btn.dataset.tab === tab;
-        btn.className = `mobile-tab flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition cursor-pointer ${
+        btn.className = "desktop-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer " + (
+          active ? "bg-sky-400/15 text-sky-300" : "text-slate-400 hover:text-white"
+        );
+      });
+
+      document.querySelectorAll(".mobile-tab").forEach((btn) => {
+        const active = btn.dataset.tab === tab;
+        btn.className = "mobile-tab flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition cursor-pointer " + (
           active ? "text-sky-400" : "text-slate-500"
-        }`;
+        );
       });
 
       if (tab === "maps") renderMapsTab();
-      if (tab === "sync") updateSyncCounters();
+      if (tab === "sync") updateSyncTab();
+    }
+
+    function openLightbox(src, caption = "") {
+      document.getElementById("lightbox-img").src = src;
+      document.getElementById("lightbox-caption").textContent = caption;
+      document.getElementById("lightbox").classList.remove("hidden");
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightbox").classList.add("hidden");
+      document.getElementById("lightbox-img").src = "";
     }
 
     function refreshAll() {
       updateHeaderProgress();
-      renderFilterControls();
+      renderFilterPills();
       renderAchievementsList();
-      if (activeTab === "maps") renderMapsTab();
-      if (activeTab === "sync") updateSyncCounters();
+      renderMapsTab();
+      updateSyncTab();
     }
 
-    document.addEventListener("DOMContentLoaded", async () => {
-      loadProgress();
-      switchTab("achievements");
-      refreshAll();
+    window.addEventListener("DOMContentLoaded", async () => {
+      // Carregar fotos e mapas salvos no IndexedDB
+      photoAssets = await idbGetAll("photos");
+      mapAssets = await idbGetAll("maps");
+      const metaAll = await idbGetAll("meta");
+      MAP_SECTOR_IDS.forEach((id) => {
+        if (metaAll[`mapname_${id}`]) mapUploadNames[id] = metaAll[`mapname_${id}`];
+      });
 
-      idb = await openDB();
-      if (idb) {
-        localPhotos = await idbGetAll("photos");
-        mapAssets = await idbGetAll("maps");
-        refreshAll();
-      }
+      // Preencher pasta personalizada salva
+      const basePathInput = document.getElementById("input-map-basepath");
+      if (basePathInput) basePathInput.value = customMapFolder;
 
-      // Tabs (desktop + mobile)
-      document.querySelectorAll("[data-tab]").forEach(btn => {
+      // Navegação entre abas
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.dataset.tab));
       });
 
       // Agrupamento
-      document.querySelectorAll(".group-btn").forEach(btn => {
+      document.querySelectorAll(".group-btn").forEach((btn) => {
         btn.addEventListener("click", () => setGroupMode(btn.dataset.group));
       });
 
       // Busca
       const searchInput = document.getElementById("search-input");
       const clearBtn = document.getElementById("btn-clear-search");
-      searchInput.addEventListener("input", e => {
+      searchInput.addEventListener("input", (e) => {
         searchQuery = e.target.value;
         clearBtn.classList.toggle("hidden", !searchQuery);
         renderAchievementsList();
@@ -2014,12 +2522,31 @@
         renderAchievementsList();
       });
 
-      // Fechar Bottom Sheet
-      document.getElementById("detail-backdrop").addEventListener("click", closeSheet);
-      document.addEventListener("keydown", e => {
+      // Fechar Bottom Sheet clicando fora ou com Escape
+      document.getElementById("detail-backdrop").addEventListener("click", closeDetail);
+      document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           closeLightbox();
-          closeSheet();
+          closeDetail();
+        }
+      });
+
+      // Drag-and-drop de mapas diretamente sobre a moldura do mapa
+      const mapFrame = document.getElementById("map-frame");
+      mapFrame.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        mapFrame.classList.add("drop-active");
+      });
+      mapFrame.addEventListener("dragleave", () => mapFrame.classList.remove("drop-active"));
+      mapFrame.addEventListener("drop", (e) => {
+        e.preventDefault();
+        mapFrame.classList.remove("drop-active");
+        if (e.dataTransfer?.files?.length) {
+          if (e.dataTransfer.files.length === 1 && !/\.zip$/i.test(e.dataTransfer.files[0].name)) {
+            handleSingleMap(e.dataTransfer.files[0]);
+          } else {
+            handleMultiMaps(e.dataTransfer.files);
+          }
         }
       });
 
@@ -2027,24 +2554,39 @@
       const inProg = document.getElementById("input-import-progress");
       const inFolder = document.getElementById("input-photos-folder");
       const inFiles = document.getElementById("input-photos-files");
+      const inMapsFolder = document.getElementById("input-maps-folder");
       const inMaps = document.getElementById("input-maps-multi");
       const inMapSingle = document.getElementById("input-map-single");
 
       document.getElementById("btn-import-progress").addEventListener("click", () => inProg.click());
       document.getElementById("btn-load-photos-folder").addEventListener("click", () => inFolder.click());
       document.getElementById("btn-load-photos-files").addEventListener("click", () => inFiles.click());
+      document.getElementById("btn-upload-maps-folder").addEventListener("click", () => inMapsFolder.click());
+      document.getElementById("btn-maps-folder-tab").addEventListener("click", () => inMapsFolder.click());
       document.getElementById("btn-upload-all-maps").addEventListener("click", () => inMaps.click());
       document.getElementById("btn-upload-this-map").addEventListener("click", () => inMapSingle.click());
+
+      document.getElementById("btn-rescan-maps").addEventListener("click", () => {
+        customMapFolder = basePathInput.value.trim();
+        localStorage.setItem(MAP_FOLDER_KEY, customMapFolder);
+        probeAllMapsByNames(true);
+      });
 
       document.getElementById("btn-download-json").addEventListener("click", downloadJson);
       document.getElementById("btn-copy-json").addEventListener("click", () => copyText(buildExportJson(), "JSON copiado!"));
       document.getElementById("btn-copy-path").addEventListener("click", () => copyText("%APPDATA%\\GSE Saves\\3357650\\achievements.json", "Caminho copiado!"));
 
-      inProg.addEventListener("change", e => { handleImportProgress(e.target.files[0]); e.target.value = ""; });
-      inFolder.addEventListener("change", e => { handlePhotosUpload(e.target.files); e.target.value = ""; });
-      inFiles.addEventListener("change", e => { handlePhotosUpload(e.target.files); e.target.value = ""; });
-      inMaps.addEventListener("change", e => { handleMultiMaps(e.target.files); e.target.value = ""; });
-      inMapSingle.addEventListener("change", e => { handleSingleMap(e.target.files[0]); e.target.value = ""; });
+      inProg.addEventListener("change", (e) => { handleImportProgress(e.target.files[0]); e.target.value = ""; });
+      inFolder.addEventListener("change", (e) => { handlePhotosUpload(e.target.files); e.target.value = ""; });
+      inFiles.addEventListener("change", (e) => { handlePhotosUpload(e.target.files); e.target.value = ""; });
+      inMapsFolder.addEventListener("change", (e) => { handleMultiMaps(e.target.files); e.target.value = ""; });
+      inMaps.addEventListener("change", (e) => { handleMultiMaps(e.target.files); e.target.value = ""; });
+      inMapSingle.addEventListener("change", (e) => { handleSingleMap(e.target.files[0]); e.target.value = ""; });
+
+      // Renderização inicial + busca automática das fotos dos mapas pelos nomes
+      switchTab("achievements");
+      refreshAll();
+      probeAllMapsByNames(false);
     });
   </script>
 </body>
